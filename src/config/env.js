@@ -20,6 +20,9 @@ const env = {
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
 };
 
+// Public base URL of this API, used to build image URLs.
+env.publicUrl = (process.env.API_PUBLIC_URL || `http://localhost:${env.port}`).replace(/\/$/, '');
+
 env.isProduction = env.nodeEnv === 'production';
 env.isTest = env.nodeEnv === 'test';
 

@@ -32,7 +32,7 @@ Indexes: `email` (unique), `role`, `status`.
 | `location` | object | `addressLine` (private), `locality`, `city`, `district`, `state` (fixed `Tamil Nadu`), `pincode`, plus `localityKey` / `cityKey` normalised for search |
 | `specs` | object | `bedrooms`, `bathrooms`, `builtUpArea`, `plotArea` (sq ft), `floor`, `totalFloors`, `facing`, `furnishing`, `ageYears` |
 | `amenities` | string[] | from the list in `src/config/property.js` |
-| `images[]` | `{ _id, key, url, order }` | filled by the upload feature (upcoming) |
+| `images[]` | `{ _id, key, thumbnailKey, width, height, order }` | max 20. Stores storage **keys** (`properties/<propertyId>/<uuid>.webp` and `..._thumb.webp`), never URLs; the API turns keys into `url` / `thumbnailUrl` using `API_PUBLIC_URL`. `order` 0 is the cover photo. |
 | `status` | enum | see lifecycle below |
 | `pausedBy` | `owner` \| `admin` | who paused it; owners cannot resume an admin pause |
 | `moderation` | object | `submittedAt`, `lastAction`, `reason`, `decidedAt` — the latest decision, shown to the owner |
@@ -49,7 +49,7 @@ Indexes: `email` (unique), `role`, `status`.
 | plot | plotArea |
 | commercial | builtUpArea |
 
-Plus for all: title, description, price, location.locality, location.city, location.pincode.
+Plus for all: title, description, price, location.locality, location.city, location.pincode, and at least one image.
 
 **Publicly visible** only when `status = approved` **and** `expiresAt > now`.
 
@@ -91,4 +91,4 @@ Indexes: `{targetType, targetId, createdAt}`, `{actor, createdAt}`.
 
 ## Upcoming
 
-PropertyImage storage, Favourite, Enquiry, VisitRequest, Location, Package, Entitlement, Promotion, Payment, Report (BRD section 9).
+Favourite, Enquiry, VisitRequest, Location, Package, Entitlement, Promotion, Payment, Report (BRD section 9).

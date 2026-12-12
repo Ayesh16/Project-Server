@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
 import { ROLES } from '../config/roles.js';
-import { AMENITIES, CATEGORIES, FACING, FURNISHING, PROPERTY_STATUS, REQUIRED_SPECS } from '../config/property.js';
+import { AMENITIES, CATEGORIES, FACING, FURNISHING, IMAGE_RULES, PROPERTY_STATUS, REQUIRED_SPECS } from '../config/property.js';
 import { nextSequence } from './Counter.js';
+import { publicUrl } from '../services/storage.service.js';
 
 const { Schema } = mongoose;
 
@@ -39,12 +40,28 @@ const specsSchema = new Schema(
   { _id: false },
 );
 
-// Filled in by the image-upload step (next milestone).
+// Stores storage KEYS; URLs are built when the listing is sent (see serializeImages).
 const imageSchema = new Schema({
-  key: { type: String, required: true }, // storage location
-  url: { type: String, required: true },
-  order: { type: Number, default: 0 },
+  key: { type: String, required: true }, // full-size image
+  thumbnailKey: { type: String, required: true }, // small version for search cards
+  width: Number,
+  height: Number,
+  order: { type: Number, default: 0 }, // 0 = cover photo
 });
+
+// The image list as clients see it: sorted, with URLs, without storage keys.
+function serializeImages(images = []) {
+  return [...images]
+    .sort((a, b) => a.order - b.order)
+    .map((img) => ({
+      id: img._id.toString(),
+      url: publicUrl(img.key),
+      thumbnailUrl: publicUrl(img.thumbnailKey),
+      width: img.width,
+      height: img.height,
+      order: img.order,
+    }));
+}
 
 // The latest moderation outcome, shown to the owner as feedback. The full
 // history (including which moderator decided) is kept in the AuditLog.
@@ -98,6 +115,7 @@ const propertySchema = new Schema(
         ret.id = ret._id.toString();
         delete ret._id;
         delete ret.__v;
+        ret.images = serializeImages(ret.images);
         if (ret.location) {
           delete ret.location.localityKey;
           delete ret.location.cityKey;
@@ -137,6 +155,7 @@ propertySchema.methods.missingFieldsForSubmit = function missingFieldsForSubmit(
   if (!this.price) missing.push('price');
   for (const f of ['locality', 'city', 'pincode']) if (!this.location?.[f]) missing.push(`location.${f}`);
   for (const f of REQUIRED_SPECS[this.category] ?? []) if (this.specs?.[f] == null) missing.push(`specs.${f}`);
+  if (this.images.length < IMAGE_RULES.minImagesToSubmit) missing.push('images');
   return missing;
 };
 
@@ -155,7 +174,7 @@ propertySchema.methods.toPublic = function toPublic() {
     location: publicLocation,
     specs: this.specs.toObject(),
     amenities: this.amenities,
-    images: [...this.images].sort((a, b) => a.order - b.order).map(({ id, url, order }) => ({ id, url, order })),
+    images: serializeImages(this.images),
     status: this.status,
     publishedAt: this.publishedAt,
     listedBy: lister,

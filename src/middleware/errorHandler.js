@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
+import multer from 'multer';
 import { ZodError } from 'zod';
+import { IMAGE_RULES } from '../config/property.js';
 import AppError from '../utils/AppError.js';
 
 // Every error in the app ends up here, so all failures share ONE response shape:
@@ -39,6 +41,17 @@ function toAppError(err) {
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue ?? {})[0] ?? 'field';
     return new AppError(409, 'DUPLICATE', `That ${field} is already in use.`, [{ field, message: 'Already in use' }]);
+  }
+
+  // Upload limits enforced by multer while it reads the request (middleware/upload.js).
+  if (err instanceof multer.MulterError) {
+    const byCode = {
+      LIMIT_FILE_SIZE: ['FILE_TOO_LARGE', `Each image must be at most ${IMAGE_RULES.maxFileBytes / 1024 / 1024} MB.`],
+      LIMIT_FILE_COUNT: ['TOO_MANY_FILES', `Upload at most ${IMAGE_RULES.maxFilesPerRequest} images at a time.`],
+      LIMIT_UNEXPECTED_FILE: ['UNEXPECTED_FIELD', 'Send images in the form field "images".'],
+    };
+    const [code, message] = byCode[err.code] ?? ['UPLOAD_ERROR', err.message];
+    return new AppError(400, code, message);
   }
 
   // Invalid JSON in the request body.

@@ -22,7 +22,7 @@ The frontend should branch on `error.code`; `message` is for display and may cha
 | 401 | `UNAUTHENTICATED`, `INVALID_TOKEN`, `INVALID_CREDENTIALS` | Not logged in, session expired, or wrong email/password |
 | 403 | `FORBIDDEN`, `ACCOUNT_DISABLED` | Logged in but not allowed, or the account is suspended/closed |
 | 404 | `NOT_FOUND` | No such route or resource |
-| 409 | `EMAIL_TAKEN`, `DUPLICATE` | Conflicts with existing data |
+| 409 | `EMAIL_TAKEN`, `DUPLICATE`, `CONFLICT`, `INVALID_STATUS`, `LAST_IMAGE` | Conflicts with existing data or the listing's current status |
 | 429 | `RATE_LIMITED` | Too many attempts |
 | 500 | `INTERNAL` | Server bug (details are logged, not returned) |
 
@@ -140,10 +140,40 @@ Allowed in `draft`, `changes_requested`, `approved`, `paused`. Editing an approv
 Own drafts only. **204**. **409** for any other status.
 
 ### `POST /properties/:id/submit`
-From `draft` or `changes_requested`. **400** `INCOMPLETE_LISTING` with `details` listing missing fields.
+From `draft` or `changes_requested`. **400** `INCOMPLETE_LISTING` with `details` listing missing fields (including `images` when there are none).
 
 ### `POST /properties/:id/pause` · `/resume` · `/mark-sold`
 Pause: approved → paused. Resume: paused → approved (**403** `PAUSED_BY_ADMIN` if a moderator paused it). Mark sold: approved/paused → sold.
+
+### `POST /properties/:id/images`
+Own listings in an editable status (`draft`, `changes_requested`, `approved`, `paused`).
+`multipart/form-data` with the files in the field **`images`**.
+
+| Rule | Error |
+|---|---|
+| JPEG, PNG or WebP (declared type) | 400 `UNSUPPORTED_FILE_TYPE` |
+| Decodes as a real JPEG/PNG/WebP image | 400 `INVALID_IMAGE` |
+| At least 400 × 300 px | 400 `IMAGE_TOO_SMALL` |
+| At most 5 MB per file | 400 `FILE_TOO_LARGE` |
+| At most 10 files per request | 400 `TOO_MANY_FILES` |
+| At most 20 images per listing | 400 `TOO_MANY_IMAGES` |
+| At least one file | 400 `NO_FILES` |
+| Field name is `images` | 400 `UNEXPECTED_FIELD` |
+
+All-or-nothing: if any file fails, none is stored. Each image is re-encoded as WebP (max 1600 px, metadata such as GPS removed) with a 480 px wide thumbnail.
+Adding images to an approved/paused listing moves it back to `submitted`. **201** `{ property }`.
+
+### `PUT /properties/:id/images/order`
+Body `{ imageIds: [...] }`: every image id of the listing exactly once; the first becomes the cover. Does not trigger re-review. **200** `{ property }`. **400** `INVALID_ORDER`.
+
+### `DELETE /properties/:id/images/:imageId`
+Removes the image and its files; the others are renumbered. Does not trigger re-review. **200** `{ property }`. **404** unknown image. **409** `LAST_IMAGE` when it is the only image of an approved/paused listing.
+
+### Image object
+```json
+{ "id": "675b...", "url": "http://localhost:4000/uploads/properties/675a.../3f2c....webp", "thumbnailUrl": ".../3f2c..._thumb.webp", "width": 1600, "height": 1200, "order": 0 }
+```
+Files are served from `/uploads/...` (outside `/api/v1`) with `Cross-Origin-Resource-Policy: cross-origin` and a 30-day immutable cache.
 
 ## Owner portal
 
@@ -170,6 +200,7 @@ Permission `property:manage_own`. The user's listings in every status, most rece
 ## Not yet implemented
 
 - `POST /auth/forgot-password`: needs an email provider (BRD open decision 6).
-- Property image upload: next.
+- Cloud image storage (S3 / Cloudinary / R2): images are on local disk for now; only `src/services/storage.service.js` must change (BRD open decision 6).
+- Moderation of individual images (BRD `PropertyImage` moderation state): images are reviewed as part of the listing.
 - Moderation-outcome notifications (FR-065): needs an email provider.
 - Enquiries, favourites, packages: upcoming.

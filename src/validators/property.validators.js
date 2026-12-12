@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AMENITIES, CATEGORIES, FACING, FURNISHING, PROPERTY_STATUS } from '../config/property.js';
+import { AMENITIES, CATEGORIES, FACING, FURNISHING, IMAGE_RULES, PROPERTY_STATUS } from '../config/property.js';
 import { MODERATOR_ACTIONS, REASON_REQUIRED } from '../services/listingWorkflow.js';
 
 // Drafts can be saved half-finished (FR-042), so these schemas check the TYPE and
@@ -99,3 +99,13 @@ export const decisionSchema = z
     message: 'A reason (at least 5 characters) is required for this action',
     path: ['reason'],
   });
+
+// PUT /properties/:id/images/order. The controller also checks the ids are
+// exactly this listing's images; here we only check the shape.
+export const reorderImagesSchema = z.object({
+  imageIds: z
+    .array(z.string().regex(/^[a-f\d]{24}$/i, { error: 'Not a valid image id' }))
+    .min(1)
+    .max(IMAGE_RULES.maxImagesPerProperty)
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'Each image id may appear only once' }),
+});

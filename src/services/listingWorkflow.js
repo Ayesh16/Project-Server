@@ -104,13 +104,21 @@ export function applyAction(property, action, { reason, now = new Date() } = {})
   return { from, to: rule.to };
 }
 
-// Called when an owner edits. Editing a live listing sends it back to moderation,
-// so unreviewed content never appears publicly (FR-048).
-export function onOwnerEdit(property, now = new Date()) {
+export const isLive = (property) => LIVE_STATUSES.includes(property.status);
+
+export function assertEditable(property) {
   if (!EDITABLE_STATUSES.includes(property.status)) {
     throw new AppError(409, 'INVALID_STATUS', `A listing that is ${property.status.replace('_', ' ')} cannot be edited.`);
   }
-  if (LIVE_STATUSES.includes(property.status)) {
+}
+
+// Called when an owner adds or changes content (text, specs, new photos).
+// Doing so on a live listing sends it back to moderation, so unreviewed content
+// never appears publicly (FR-048). Reordering or deleting already-reviewed
+// photos adds nothing new, so those only call assertEditable().
+export function onOwnerEdit(property, now = new Date()) {
+  assertEditable(property);
+  if (isLive(property)) {
     property.status = S.SUBMITTED;
     property.pausedBy = undefined;
     property.moderation.submittedAt = now;

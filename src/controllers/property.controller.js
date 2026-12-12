@@ -3,17 +3,13 @@ import { PERMISSIONS, hasPermission } from '../config/roles.js';
 import { PROPERTY_STATUS } from '../config/property.js';
 import { applyAction, onOwnerEdit } from '../services/listingWorkflow.js';
 import AppError from '../utils/AppError.js';
+import { removeAllImageFiles } from './image.controller.js';
 
 const LISTER_FIELDS = 'name role';
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Property not found.');
 
-// Loads a listing the current user owns. Someone else's listing gives 404, not
-// 403: "forbidden" would confirm that the listing exists.
-async function findOwnProperty(req) {
-  const property = await Property.findById(req.params.id);
-  if (!property || !property.listedBy.equals(req.user._id)) throw notFound();
-  return property;
-}
+// Handlers marked "own listing" run after the loadOwnProperty middleware
+// (middleware/ownProperty.js), which puts the user's listing in req.property.
 
 // ── Public ──────────────────────────────────────────────────────────────────
 
@@ -85,9 +81,9 @@ export async function createProperty(req, res) {
   res.status(201).json({ success: true, data: { property } });
 }
 
-// PATCH /api/v1/properties/:id
+// PATCH /api/v1/properties/:id  (own listing)
 export async function updateProperty(req, res) {
-  const property = await findOwnProperty(req);
+  const property = req.property;
   onOwnerEdit(property); // checks the status allows editing; live listings go back to review
 
   const { location, specs, ...simpleFields } = req.body;
@@ -102,20 +98,23 @@ export async function updateProperty(req, res) {
 
 // DELETE /api/v1/properties/:id: only drafts. Anything that has been
 // submitted is kept for the moderation and audit history; pause it or mark it sold instead.
+// (own listing)
 export async function deleteProperty(req, res) {
-  const property = await findOwnProperty(req);
+  const property = req.property;
   if (property.status !== PROPERTY_STATUS.DRAFT) {
     throw new AppError(409, 'INVALID_STATUS', 'Only drafts can be deleted. Pause the listing or mark it sold instead.');
   }
   await property.deleteOne();
+  await removeAllImageFiles(property); // after the record is gone, as in deleteImage
   res.status(204).end();
 }
 
 // POST /api/v1/properties/:id/{submit|pause|resume|mark-sold}
 // One handler for all owner status actions; the workflow decides what is allowed.
+// (own listing)
 export function ownerAction(action) {
   return async (req, res) => {
-    const property = await findOwnProperty(req);
+    const property = req.property;
     applyAction(property, action);
     await property.save();
     res.json({ success: true, data: { property } });

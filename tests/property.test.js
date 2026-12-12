@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../src/app.js';
 import Property from '../src/models/Property.js';
 import AuditLog from '../src/models/AuditLog.js';
-import { registeredAgent, staffAgent } from './helpers.js';
+import { registeredAgent, staffAgent, uploadImages } from './helpers.js';
 
 // Fictional test data (BRD section 14 prototype sample), never real listings.
 const completeListing = {
@@ -24,9 +24,13 @@ const completeListing = {
 
 const owner = (n = 1) => registeredAgent({ email: `owner${n}@example.com`, name: `Owner ${n}`, role: 'owner' });
 
-async function createDraft(agent, body = completeListing) {
+// Creates a draft with one photo (a listing needs at least one to be submitted).
+async function createDraft(agent, body = completeListing, { images = 1 } = {}) {
   const res = await agent.post('/api/v1/properties').send(body).expect(201);
-  return res.body.data.property;
+  const property = res.body.data.property;
+  if (images === 0) return property;
+  const up = await uploadImages(agent, property.id, images).expect(201);
+  return up.body.data.property;
 }
 
 // Draft → submitted → approved, the happy path most tests start from.
@@ -111,11 +115,11 @@ describe('creating and editing drafts', () => {
 describe('submitting for moderation', () => {
   it('lists what is missing before a draft can be submitted', async () => {
     const agent = await owner();
-    const p = await createDraft(agent, { title: 'Plot near the bypass road', category: 'plot' });
+    const p = await createDraft(agent, { title: 'Plot near the bypass road', category: 'plot' }, { images: 0 });
     const res = await agent.post(`/api/v1/properties/${p.id}/submit`).expect(400);
     expect(res.body.error.code).toBe('INCOMPLETE_LISTING');
     expect(res.body.error.details.map((d) => d.field)).toEqual([
-      'description', 'price', 'location.locality', 'location.city', 'location.pincode', 'specs.plotArea',
+      'description', 'price', 'location.locality', 'location.city', 'location.pincode', 'specs.plotArea', 'images',
     ]);
   });
 

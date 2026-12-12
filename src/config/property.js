@@ -23,6 +23,19 @@ export const REQUIRED_SPECS = {
   commercial: ['builtUpArea'],
 };
 
+// Image rules (FR-044, NFR "restrict file types and sizes").
+export const IMAGE_RULES = Object.freeze({
+  allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+  maxFileBytes: 5 * 1024 * 1024, // 5 MB per file
+  maxFilesPerRequest: 10,
+  maxImagesPerProperty: 20,
+  minImagesToSubmit: 1,
+  minWidth: 400, // reject thumbnails/icons that would look bad on a listing
+  minHeight: 300,
+  mainMaxSize: 1600, // longest side of the stored image, in px
+  thumbnailWidth: 480, // for search result cards
+});
+
 // How long an approved listing stays public before it expires (BRD open decision 9).
 export const LISTING_VALIDITY_DAYS = 90;
 

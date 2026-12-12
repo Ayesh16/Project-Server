@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+import fs from 'node:fs/promises';
+import { UPLOAD_ROOT } from '../src/services/storage.service.js';
 
 // Tests run against a real MongoDB that lives only in memory: started before
 // the tests, wiped between them, thrown away after. Your dev data is never touched.
@@ -20,4 +22,5 @@ afterEach(async () => {
 afterAll(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
+  await fs.rm(UPLOAD_ROOT, { recursive: true, force: true }); // images written by the tests
 });

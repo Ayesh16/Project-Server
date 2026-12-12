@@ -12,6 +12,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       JWT_SECRET: 'test-secret-that-is-at-least-32-characters-long',
       JWT_EXPIRES_IN: '1h',
+      UPLOAD_DIR: 'tests/.uploads', // deleted after each test file (tests/setup.js)
+      API_PUBLIC_URL: 'http://api.test',
     },
   },
 });
