@@ -4,4 +4,6 @@ export const LEGAL_VERSIONS = Object.freeze({
   terms: '2026-12-01',
   privacy: '2026-12-01',
   marketing: '2026-12-01',
+  // Wording of "share my name, email and phone with the lister" on the enquiry form.
+  enquiryContact: '2026-12-01',
 });

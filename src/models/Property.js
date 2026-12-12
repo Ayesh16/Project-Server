@@ -181,4 +181,21 @@ propertySchema.methods.toPublic = function toPublic() {
   };
 };
 
+// A small card for lists of OTHER things (favourites, enquiries): enough to show
+// and link to the listing, nothing private. `available` tells the buyer whether
+// the listing can still be opened (it may since have been sold or expired).
+propertySchema.methods.toSummary = function toSummary() {
+  const [cover] = serializeImages(this.images);
+  return {
+    id: this.id,
+    reference: this.reference,
+    title: this.title,
+    category: this.category,
+    price: this.price,
+    location: { locality: this.location.locality, city: this.location.city },
+    thumbnailUrl: cover?.thumbnailUrl ?? null,
+    available: this.isPublic(),
+  };
+};
+
 export default mongoose.model('Property', propertySchema);

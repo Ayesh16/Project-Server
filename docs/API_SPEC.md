@@ -175,10 +175,68 @@ Removes the image and its files; the others are renumbered. Does not trigger re-
 ```
 Files are served from `/uploads/...` (outside `/api/v1`) with `Cross-Origin-Resource-Policy: cross-origin` and a 30-day immutable cache.
 
+## Favourites
+
+Permission `favourite:manage` (buyers). Both write operations are idempotent.
+
+### `PUT /properties/:id/favourite`
+Saves a **live** listing (others → **404**). **201** `{ favourited: true }` when newly saved, **200** if already saved. **400** `FAVOURITES_LIMIT` at 200 saved properties.
+
+### `DELETE /properties/:id/favourite`
+**204**, whether or not it was saved, and whatever the listing's status.
+
+### `GET /users/me/favourites`
+Query `page`, `limit` (default 12, max 50). Newest first. **200** `{ favourites: [{ savedAt, property }] }` with `meta`, where `property` is a [property summary](#property-summary). Listings that are no longer live stay in the list with `available: false`.
+
+### `GET /users/me/favourites/ids`
+**200** `{ propertyIds: [...] }`, to mark saved listings on a results page.
+
+## Enquiries
+
+An account is required (BRD open decision 1, decided for the MVP).
+
+### `POST /enquiries`
+Permission `enquiry:create` (buyers). Rate-limited to 5 per 10 minutes per account, and at most 20 per 24 hours (**429** `ENQUIRY_LIMIT`).
+
+| Field | Type | Rules |
+|---|---|---|
+| `propertyId` | string | a **live** listing (otherwise **404**) |
+| `type` | string? | `enquiry` (default) or `visit_request` |
+| `message` | string | 10–1000 characters |
+| `phone` | string? | Indian mobile; defaults to the profile phone |
+| `visit` | object | required for `visit_request`, not allowed otherwise: `{ preferredDate: "YYYY-MM-DD", timeSlot: "morning" \| "afternoon" \| "evening" }`, date from tomorrow (India time) up to 60 days ahead |
+| `shareContact` | `true` | required: consent to share name, email and phone with the lister |
+
+The buyer's name, email and phone are copied into the enquiry (`contact`) together with the consent wording version (`consent`).
+**201** `{ enquiry }` (buyer view). **409** `DUPLICATE_ENQUIRY` if the buyer already has an open (`new`/`contacted`) enquiry for this listing.
+
+### `GET /enquiries/mine`
+Permission `enquiry:view_own`. Query `status`, `page`, `limit` (default 20). Newest first. **200** `{ enquiries }` (buyer view) with `meta`.
+
+### `GET /enquiries/:id`
+Only the buyer who sent it (buyer view) or the lister who received it (lister view). Anyone else → **404**.
+
+### Enquiry views
+Both contain `id`, `reference` (`EQ000001`), `type`, `message`, `visit`, `contact`, `consent`, `status`, `statusChangedAt`, `propertyReference`, `createdAt`, and `property` as a [property summary](#property-summary).
+- **Buyer view** adds `lister: { name, role }`.
+- **Lister view** adds `buyer` (user id).
+
+### Property summary
+```json
+{ "id": "675a...", "reference": "EH000001", "title": "...", "category": "apartment", "price": 8500000,
+  "location": { "locality": "Saravanampatti", "city": "Coimbatore" }, "thumbnailUrl": "http://.../..._thumb.webp", "available": true }
+```
+
 ## Owner portal
 
 ### `GET /owner/properties`
 Permission `property:manage_own`. The user's listings in every status, most recently updated first. Query `status`, `page`, `limit`. **200** `{ properties }` with `meta`.
+
+### `GET /owner/enquiries`
+Permission `enquiry:manage_received`. Enquiries about the user's listings, newest first. Query `status`, `propertyId`, `page`, `limit`. **200** `{ enquiries }` (lister view) with `meta`.
+
+### `PATCH /owner/enquiries/:id`
+Permission `enquiry:manage_received`. Body `{ status: "contacted" | "closed" }`. Status only moves forward: `new → contacted → closed` or `new → closed`; repeating the current status is a no-op. **409** `INVALID_STATUS` otherwise. Another lister's enquiry → **404**.
 
 ## User object
 
@@ -203,4 +261,5 @@ Permission `property:manage_own`. The user's listings in every status, most rece
 - Cloud image storage (S3 / Cloudinary / R2): images are on local disk for now; only `src/services/storage.service.js` must change (BRD open decision 6).
 - Moderation of individual images (BRD `PropertyImage` moderation state): images are reviewed as part of the listing.
 - Moderation-outcome notifications (FR-065): needs an email provider.
-- Enquiries, favourites, packages: upcoming.
+- Enquiry notifications to the lister (FR-072): needs an email/SMS provider. Enquiries already appear in the owner inbox.
+- Packages, promotions, reports/complaints: upcoming.

@@ -70,6 +70,31 @@ editing an approved / paused listing ──▶ submitted (re-review)
 Owners can edit in `draft`, `changes_requested`, `approved`, `paused`; only `draft` can be deleted.
 Rules live in [`src/services/listingWorkflow.js`](../src/services/listingWorkflow.js).
 
+## Enquiry — `enquiries`
+
+A buyer's enquiry or visit request about one listing (BRD 7.7). Visit requests are stored as enquiries with `type: visit_request` plus a `visit` object, instead of a separate VisitRequest collection.
+
+| Field | Type | Notes |
+|---|---|---|
+| `reference` | string | `EQ000001`, unique |
+| `property` | ObjectId → Property | |
+| `propertyReference` | string | snapshot of the listing reference |
+| `buyer` | ObjectId → User | sender |
+| `recipient` | ObjectId → User | the listing's owner/agent when it was sent |
+| `type` | enum | `enquiry`, `visit_request` |
+| `message` | string | 10–1000 characters |
+| `visit` | object? | `preferredDate` (`YYYY-MM-DD` text: a calendar day, not a timestamp), `timeSlot` (`morning`/`afternoon`/`evening`) |
+| `contact` | object | snapshot of `name`, `email`, `phone` the buyer agreed to share |
+| `consent` | object | `version` of the consent wording, `at` |
+| `status` | enum | `new` → `contacted` → `closed` (or `new` → `closed`); forward only |
+| `statusChangedAt` | date | |
+
+Indexes: `{recipient, status, createdAt}` (owner inbox), `{buyer, createdAt}` (history and daily limit), and a **partial unique** `{buyer, property}` covering only `new`/`contacted`, so a buyer has at most one open enquiry per listing.
+
+## Favourite — `favourites`
+
+`{ user → User, property → Property, createdAt }`. Unique `{user, property}`; index `{user, createdAt}`. Maximum 200 per user.
+
 ## AuditLog — `auditlogs`
 
 Insert-only record of staff actions. `createdAt` only.
@@ -87,8 +112,8 @@ Indexes: `{targetType, targetId, createdAt}`, `{actor, createdAt}`.
 
 ## Counter — `counters`
 
-`{ _id: 'property', seq: Number }` — atomic `$inc` for sequential references.
+`{ _id: 'property' | 'enquiry', seq: Number }` — atomic `$inc` for sequential references.
 
 ## Upcoming
 
-Favourite, Enquiry, VisitRequest, Location, Package, Entitlement, Promotion, Payment, Report (BRD section 9).
+Location, Package, Entitlement, Promotion, Payment, Report (BRD section 9).

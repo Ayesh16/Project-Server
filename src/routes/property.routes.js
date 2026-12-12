@@ -8,6 +8,7 @@ import {
   updateProperty,
 } from '../controllers/property.controller.js';
 import { addImages, deleteImage, reorderImages } from '../controllers/image.controller.js';
+import { addFavourite, removeFavourite } from '../controllers/favourite.controller.js';
 import { authenticate, optionalAuthenticate, requirePermission } from '../middleware/auth.js';
 import { loadOwnProperty } from '../middleware/ownProperty.js';
 import { uploadPropertyImages } from '../middleware/upload.js';
@@ -42,5 +43,10 @@ router.post('/:id/mark-sold', ...ownListing, ownerAction('mark_sold'));
 router.post('/:id/images', ...ownListing, uploadPropertyImages, addImages);
 router.put('/:id/images/order', ...ownListing, validate({ body: reorderImagesSchema }), reorderImages);
 router.delete('/:id/images/:imageId', ...ownListing, deleteImage);
+
+// Favourites (FR-034), for buyers
+const canFavourite = [authenticate, requirePermission(PERMISSIONS.FAVOURITE_MANAGE)];
+router.put('/:id/favourite', ...canFavourite, addFavourite);
+router.delete('/:id/favourite', ...canFavourite, removeFavourite);
 
 export default router;

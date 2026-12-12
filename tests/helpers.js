@@ -39,6 +39,30 @@ export function uploadImages(agent, propertyId, count = 1) {
   return req;
 }
 
+// Fictional listing (BRD section 14 prototype sample).
+export const sampleListing = {
+  title: 'Spacious 3 BHK apartment near IT corridor',
+  description: 'Well-ventilated 3 BHK apartment on the 4th floor with covered parking and power backup.',
+  category: 'apartment',
+  price: 8500000,
+  location: { addressLine: '12, Lake View Road', locality: 'Saravanampatti', city: 'Coimbatore', pincode: '641035' },
+  specs: { bedrooms: 3, bathrooms: 2, builtUpArea: 1450 },
+};
+
+export const ownerAgent = (n = 1) =>
+  registeredAgent({ email: `owner${n}@example.com`, name: `Owner ${n}`, role: 'owner' });
+
+// Creates a listing with a photo, submits it and has the moderator approve it.
+// Returns the approved property (owner's full view).
+export async function publishedListing(owner, moderator, overrides = {}) {
+  const created = await owner.post('/api/v1/properties').send({ ...sampleListing, ...overrides }).expect(201);
+  const id = created.body.data.property.id;
+  await uploadImages(owner, id).expect(201);
+  await owner.post(`/api/v1/properties/${id}/submit`).expect(200);
+  const res = await moderator.post(`/api/v1/admin/properties/${id}/decision`).send({ action: 'approve' }).expect(200);
+  return res.body.data.property;
+}
+
 // Staff accounts cannot self-register, so tests create them directly in the DB.
 export async function staffAgent(role) {
   const user = new User({ name: `Test ${role}`, email: `${role}@estatehub.test`, role });

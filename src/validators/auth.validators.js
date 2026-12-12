@@ -9,7 +9,8 @@ const name = z.string().trim().min(2, 'Name must be at least 2 characters').max(
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address'));
 
 // Indian mobile number: 10 digits starting 6-9. An optional +91 / 0 prefix is removed.
-const phone = z
+// Exported: enquiries reuse it.
+export const phone = z
   .string()
   .trim()
   .transform((v) => v.replace(/[\s-]/g, '').replace(/^(\+91|0)/, ''))
