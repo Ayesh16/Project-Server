@@ -15,6 +15,7 @@ export const SAMPLE_ACCOUNTS = [
   { role: 'owner', name: 'Karthik Subramanian', email: 'owner@example.com', password: 'password123', phone: '9123456780' },
   { role: 'agent', name: 'Meena Realty', email: 'agent@example.com', password: 'password123', phone: '9001234567' },
   { role: 'moderator', name: 'Test Moderator', email: 'moderator@example.com', password: 'moderator-pass-1' },
+  { role: 'ops_admin', name: 'Test Ops Admin', email: 'ops@example.com', password: 'ops-admin-pass-1' },
 ];
 
 const day = 24 * 60 * 60 * 1000;
@@ -100,6 +101,31 @@ const LISTINGS = [
     amenities: ['gated_community'],
     colour: '#7a9a2e',
   },
+  // Waiting for review, so the admin app's moderation queue has work in it.
+  {
+    by: 'owner',
+    status: PROPERTY_STATUS.SUBMITTED,
+    waitingHours: 30,
+    title: 'Newly built 3 BHK duplex house in Saibaba Colony',
+    category: 'independent_house',
+    price: 14_800_000,
+    location: { addressLine: '9, Bharathi Park Road', locality: 'Saibaba Colony', city: 'Coimbatore', district: 'Coimbatore', pincode: '641011' },
+    specs: { bedrooms: 3, bathrooms: 3, builtUpArea: 2100, plotArea: 1800, totalFloors: 2, facing: 'east', furnishing: 'unfurnished', ageYears: 0 },
+    amenities: ['car_parking', 'borewell', 'rainwater_harvesting'],
+    colour: '#a0522d',
+  },
+  {
+    by: 'agent',
+    status: PROPERTY_STATUS.SUBMITTED,
+    waitingHours: 4,
+    title: '1 BHK apartment near Anna Nagar metro',
+    category: 'apartment',
+    price: 5_400_000,
+    location: { addressLine: 'Flat 2B, 15th Main Road', locality: 'Anna Nagar', city: 'Chennai', district: 'Chennai', pincode: '600040' },
+    specs: { bedrooms: 1, bathrooms: 1, builtUpArea: 620, floor: 2, totalFloors: 5, facing: 'north', furnishing: 'semi_furnished', ageYears: 9 },
+    amenities: ['lift', 'security'],
+    colour: '#3d6b8c',
+  },
 ];
 
 const description = (l) =>
@@ -154,20 +180,26 @@ export async function seedSampleData() {
 
   const now = Date.now();
   for (const [i, l] of LISTINGS.entries()) {
-    const { by, colour, ...fields } = l;
+    const { by, colour, status = PROPERTY_STATUS.APPROVED, waitingHours, ...fields } = l;
+    const live = status === PROPERTY_STATUS.APPROVED;
     const property = new Property({
       ...fields,
       description: description(l),
       listedBy: users[by]._id,
       listerRole: by,
-      status: PROPERTY_STATUS.APPROVED,
-      publishedAt: new Date(now - i * day), // spread over the last week, for "newest" sorting
-      expiresAt: new Date(now + LISTING_VALIDITY_DAYS * day),
-      moderation: { submittedAt: new Date(now - i * day - day), lastAction: 'approve', decidedAt: new Date(now - i * day) },
+      status,
+      ...(live
+        ? {
+            publishedAt: new Date(now - i * day), // spread over the last week, for "newest" sorting
+            expiresAt: new Date(now + LISTING_VALIDITY_DAYS * day),
+            moderation: { submittedAt: new Date(now - i * day - day), lastAction: 'approve', decidedAt: new Date(now - i * day) },
+          }
+        : { moderation: { submittedAt: new Date(now - waitingHours * 3600_000) } }),
     });
     property.images = await makeImages(property._id, colour);
     await property.save();
   }
 
-  console.log(`Seeded ${SAMPLE_ACCOUNTS.length} accounts and ${LISTINGS.length} approved listings.`);
+  const waiting = LISTINGS.filter((l) => l.status === PROPERTY_STATUS.SUBMITTED).length;
+  console.log(`Seeded ${SAMPLE_ACCOUNTS.length} accounts and ${LISTINGS.length} listings (${waiting} waiting for review).`);
 }

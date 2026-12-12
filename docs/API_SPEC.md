@@ -78,6 +78,14 @@ Email, role and status cannot be changed here. **200** `{ user }`.
 
 ## Admin
 
+Every `/admin` route needs permission `admin:portal` (all staff roles) plus the permission listed.
+
+### `GET /admin/stats`
+Dashboard counts. Each section is present only if the role may see it:
+`listings: { byStatus: { approved: 12, submitted: 3, ... }, oldestWaitingSince }` with `moderation:review`;
+`users: { byRole: { buyer: 40, ... }, suspended, newThisWeek }` with `user:view`;
+`recentActions` (the last 5 [audit entries](#audit-entry)) with `audit:view`.
+
 ### `GET /admin/users`
 Permission `user:view` (support, ops_admin, super_admin).
 
@@ -90,6 +98,28 @@ Permission `user:view` (support, ops_admin, super_admin).
 | `q` | | case-insensitive search in name or email |
 
 **200** `{ users }` with `meta`.
+
+### `PATCH /admin/users/:id/status`
+Permission `user:manage` (ops_admin, super_admin). Body `{ status: "suspended" | "active", reason }`, reason 5–1000 characters.
+A suspended user's session stops working on its next request and login returns `ACCOUNT_DISABLED`. Audit-logged as `user.suspend` / `user.reactivate`; repeating the current status is a no-op and is not logged.
+**200** `{ user }`. **400** `OWN_ACCOUNT` for your own account. **403** for a staff account unless you have `admin:manage` (super_admin). **409** `INVALID_STATUS` for a closed account.
+
+### `GET /admin/properties`
+Permission `moderation:review`. Every listing in any status (full view, with `listedBy: { name, role }`), most recently updated first.
+Query `status`, `q` (a reference such as `EH000012`, otherwise matched against the title, case-insensitive), `city`, `page`, `limit` (max 50). **200** `{ properties }` with `meta`.
+
+### `GET /admin/properties/:id/history`
+Permission `moderation:review`. The listing's moderation decisions as [audit entries](#audit-entry), newest first. **200** `{ entries }`.
+
+### `GET /admin/audit`
+Permission `audit:view` (ops_admin, super_admin). Newest first. Query `targetType` (`Property` | `User`), `targetId`, `action` (exact, e.g. `property.approve`, or a prefix ending in `.`, e.g. `user.`), `page`, `limit` (default 50, max 100). **200** `{ entries }` with `meta`.
+
+### Audit entry
+```json
+{ "id": "...", "actor": { "id": "...", "name": "Meena", "role": "moderator" }, "actorRole": "moderator",
+  "action": "property.reject", "targetType": "Property", "targetId": "...", "reason": "...",
+  "metadata": { "fromStatus": "submitted", "toStatus": "rejected", "reference": "EH000012" }, "createdAt": "..." }
+```
 
 ### `GET /admin/moderation`
 Permission `moderation:review`. Listings in `submitted` / `under_review`, oldest submission first.

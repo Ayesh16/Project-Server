@@ -11,3 +11,22 @@ export function recordAudit({ actor, action, target, reason, metadata }) {
     metadata,
   });
 }
+
+// An audit entry as clients see it. Populate `actor` with 'name role' first,
+// so the admin app can say "Meena (moderator) approved ...".
+export function auditView(entry) {
+  const actor = entry.actor?.name
+    ? { id: entry.actor._id.toString(), name: entry.actor.name, role: entry.actor.role }
+    : null;
+  return {
+    id: entry._id.toString(),
+    actor,
+    actorRole: entry.actorRole,
+    action: entry.action,
+    targetType: entry.targetType,
+    targetId: entry.targetId.toString(),
+    reason: entry.reason,
+    metadata: entry.metadata,
+    createdAt: entry.createdAt,
+  };
+}

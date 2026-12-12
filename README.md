@@ -31,7 +31,9 @@ npm run dev              # restarts on file changes
 
 **No MongoDB installed?** `npm run dev:memory` starts the API with a throw-away in-memory
 database filled with fictional sample listings and accounts (printed on start). Everything is
-lost when you stop it. Useful for working on the frontends.
+lost when you stop it. Useful for working on the frontends. The sample data includes staff
+accounts (a moderator and an operations admin) and two listings waiting in the moderation
+queue, so the admin portal has something to work on.
 
 API runs on http://localhost:4000. Check it with `GET /api/v1/health`, which reports
 `{ status: "ok", db: "connected" | "disconnected" }`. The server starts even when MongoDB is down.

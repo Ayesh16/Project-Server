@@ -1,7 +1,9 @@
-import Property from '../models/Property.js';
+import Property, { toSearchKey } from '../models/Property.js';
+import AuditLog from '../models/AuditLog.js';
 import { PROPERTY_STATUS } from '../config/property.js';
 import { applyAction } from '../services/listingWorkflow.js';
-import { recordAudit } from '../services/audit.service.js';
+import { auditView, recordAudit } from '../services/audit.service.js';
+import { escapeRegex } from '../utils/escapeRegex.js';
 import AppError from '../utils/AppError.js';
 
 // GET /api/v1/admin/moderation: listings waiting for review, oldest first (FR-061).
@@ -23,6 +25,43 @@ export async function moderationQueue(req, res) {
     data: { properties },
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   });
+}
+
+// GET /api/v1/admin/properties: every listing in any status, so moderators can
+// find a LIVE listing to pause or remove (FR-063), not only queued ones.
+export async function listAllProperties(req, res) {
+  const { status, q, city, page, limit } = req.validated.query;
+  const filter = {};
+  if (status) filter.status = status;
+  if (city) filter['location.cityKey'] = toSearchKey(city);
+  if (q) {
+    // A reference like "eh000012" finds that listing; anything else searches titles.
+    if (/^EH\d{6}$/i.test(q)) filter.reference = q.toUpperCase();
+    else filter.title = new RegExp(escapeRegex(q), 'i');
+  }
+
+  const [properties, total] = await Promise.all([
+    Property.find(filter).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).populate('listedBy', 'name role'),
+    Property.countDocuments(filter),
+  ]);
+
+  res.json({
+    success: true,
+    data: { properties },
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  });
+}
+
+// GET /api/v1/admin/properties/:id/history: the moderation decisions on one
+// listing, newest first, so a moderator sees earlier feedback before deciding.
+export async function propertyHistory(req, res) {
+  const property = await Property.findById(req.params.id).select('_id');
+  if (!property) throw new AppError(404, 'NOT_FOUND', 'Property not found.');
+  const entries = await AuditLog.find({ targetType: 'Property', targetId: property._id })
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(100)
+    .populate('actor', 'name role');
+  res.json({ success: true, data: { entries: entries.map(auditView) } });
 }
 
 // POST /api/v1/admin/properties/:id/decision  { action, reason }  (FR-063, FR-064, FR-068)

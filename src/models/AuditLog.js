@@ -17,5 +17,6 @@ const auditLogSchema = new mongoose.Schema(
 
 auditLogSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 auditLogSchema.index({ actor: 1, createdAt: -1 });
+auditLogSchema.index({ createdAt: -1 }); // the audit log screen: newest first
 
 export default mongoose.model('AuditLog', auditLogSchema);
