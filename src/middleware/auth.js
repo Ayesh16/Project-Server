@@ -34,6 +34,21 @@ export async function authenticate(req, res, next) {
   next();
 }
 
+// For public pages that show more to logged-in users (e.g. an owner previewing
+// their own draft). Sets req.user if a valid session exists, never rejects.
+export async function optionalAuthenticate(req, res, next) {
+  const token = readToken(req);
+  if (token) {
+    try {
+      const user = await User.findById(verifyToken(token).sub);
+      if (user?.status === USER_STATUS.ACTIVE) req.user = user;
+    } catch {
+      // Invalid or expired token: carry on as an anonymous visitor.
+    }
+  }
+  next();
+}
+
 // "Are you allowed?" Use after authenticate. 403 = logged in, but not permitted.
 export function requirePermission(...permissions) {
   return (req, res, next) => {

@@ -1,1 +1,94 @@
-# DATA_MODEL
+# EstateHub Data Model
+
+MongoDB collections defined with Mongoose in [`src/models`](../src/models). All documents have `createdAt` / `updatedAt` (UTC) unless noted. In JSON responses `_id` is exposed as `id`.
+
+## User — `users`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | required, ≤ 100 |
+| `email` | string | required, unique, lower-case |
+| `phone` | string | 10-digit Indian mobile, optional |
+| `passwordHash` | string | bcrypt, cost 12; never returned (`select: false`) |
+| `role` | enum | `buyer`, `owner`, `agent`, `moderator`, `support`, `ops_admin`, `super_admin` |
+| `status` | enum | `active`, `suspended`, `closed` |
+| `consents[]` | `{ type, version, accepted, at }` | `type`: `terms`, `privacy`, `marketing` |
+| `lastLoginAt` | date | |
+
+Indexes: `email` (unique), `role`, `status`.
+
+## Property — `properties`
+
+| Field | Type | Notes |
+|---|---|---|
+| `reference` | string | unique, `EH000001`… generated from `counters` |
+| `listedBy` | ObjectId → User | owner or agent who created it |
+| `listerRole` | string | role at creation time |
+| `title` | string | required, ≤ 120 (≥ 10 to submit) |
+| `description` | string | ≤ 5000 (≥ 30 to submit) |
+| `category` | enum | `apartment`, `independent_house`, `villa`, `plot`, `commercial` |
+| `transactionType` | enum | `sale` only (MVP) |
+| `price` | integer | whole rupees |
+| `location` | object | `addressLine` (private), `locality`, `city`, `district`, `state` (fixed `Tamil Nadu`), `pincode`, plus `localityKey` / `cityKey` normalised for search |
+| `specs` | object | `bedrooms`, `bathrooms`, `builtUpArea`, `plotArea` (sq ft), `floor`, `totalFloors`, `facing`, `furnishing`, `ageYears` |
+| `amenities` | string[] | from the list in `src/config/property.js` |
+| `images[]` | `{ _id, key, url, order }` | filled by the upload feature (upcoming) |
+| `status` | enum | see lifecycle below |
+| `pausedBy` | `owner` \| `admin` | who paused it; owners cannot resume an admin pause |
+| `moderation` | object | `submittedAt`, `lastAction`, `reason`, `decidedAt` — the latest decision, shown to the owner |
+| `publishedAt` | date | first approval |
+| `expiresAt` | date | approval + 90 days; not public after this |
+| `__v` | number | version for optimistic concurrency (conflicting saves → 409) |
+
+**Required to submit**, by category:
+
+| Category | Required specs |
+|---|---|
+| apartment | bedrooms, bathrooms, builtUpArea |
+| independent_house, villa | bedrooms, bathrooms, builtUpArea, plotArea |
+| plot | plotArea |
+| commercial | builtUpArea |
+
+Plus for all: title, description, price, location.locality, location.city, location.pincode.
+
+**Publicly visible** only when `status = approved` **and** `expiresAt > now`.
+
+Indexes: `reference` (unique); `{status, location.cityKey, category, price}`; `{status, publishedAt}`; `{status, moderation.submittedAt}`; `{listedBy, createdAt}`.
+
+### Listing lifecycle
+
+```
+draft ──submit──▶ submitted ──start_review──▶ under_review
+                     │                            │
+                     ├──────── approve ───────────┼──▶ approved ⇄ paused
+                     ├──── request_changes ───────┼──▶ changes_requested ──submit──▶ submitted
+                     └──────── reject ────────────┴──▶ rejected (final)
+approved / paused ──mark_sold──▶ sold          any ──remove (moderator)──▶ removed
+editing an approved / paused listing ──▶ submitted (re-review)
+```
+
+Owners can edit in `draft`, `changes_requested`, `approved`, `paused`; only `draft` can be deleted.
+Rules live in [`src/services/listingWorkflow.js`](../src/services/listingWorkflow.js).
+
+## AuditLog — `auditlogs`
+
+Insert-only record of staff actions. `createdAt` only.
+
+| Field | Type | Notes |
+|---|---|---|
+| `actor` | ObjectId → User | |
+| `actorRole` | string | role at the time |
+| `action` | string | e.g. `property.approve` |
+| `targetType` / `targetId` | string / ObjectId | e.g. `Property` |
+| `reason` | string | required for reject, request changes, pause, remove |
+| `metadata` | mixed | e.g. `{ fromStatus, toStatus, reference }` |
+
+Indexes: `{targetType, targetId, createdAt}`, `{actor, createdAt}`.
+
+## Counter — `counters`
+
+`{ _id: 'property', seq: Number }` — atomic `$inc` for sequential references.
+
+## Upcoming
+
+PropertyImage storage, Favourite, Enquiry, VisitRequest, Location, Package, Entitlement, Promotion, Payment, Report (BRD section 9).

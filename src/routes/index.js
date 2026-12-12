@@ -3,6 +3,8 @@ import { dbStatus } from '../config/db.js';
 import authRoutes from './auth.routes.js';
 import userRoutes from './user.routes.js';
 import adminRoutes from './admin.routes.js';
+import propertyRoutes from './property.routes.js';
+import ownerRoutes from './owner.routes.js';
 
 // Everything mounted here lives under /api/v1 (see app.js). A future breaking
 // change can ship as /api/v2 while old clients keep working.
@@ -15,6 +17,8 @@ router.get('/health', (req, res) => {
 
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
+router.use('/properties', propertyRoutes);
+router.use('/owner', ownerRoutes);
 router.use('/admin', adminRoutes);
 
 export default router;

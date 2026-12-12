@@ -91,6 +91,65 @@ Permission `user:view` (support, ops_admin, super_admin).
 
 **200** `{ users }` with `meta`.
 
+### `GET /admin/moderation`
+Permission `moderation:review`. Listings in `submitted` / `under_review`, oldest submission first.
+Query: `status` (one of those two), `page`, `limit` (max 50). **200** `{ properties }` with `meta`.
+
+### `POST /admin/properties/:id/decision`
+Permission `moderation:review`. Body `{ action, reason? }`.
+
+| `action` | Allowed from | Result | Reason |
+|---|---|---|---|
+| `start_review` | submitted | under_review | optional |
+| `approve` | submitted, under_review | approved (publishes; sets 90-day expiry) | optional |
+| `request_changes` | submitted, under_review | changes_requested | **required** |
+| `reject` | submitted, under_review | rejected (final) | **required** |
+| `pause` | approved | paused (owner cannot resume) | **required** |
+| `remove` | any | removed | **required** |
+
+Every decision is written to the audit log. **200** `{ property }`. **409** `INVALID_STATUS` if the action is not allowed from the current status.
+
+## Properties
+
+### `GET /properties`
+Public search. Returns only approved, unexpired listings in the public shape (no address line, no moderation data).
+
+| Query | Notes |
+|---|---|
+| `city`, `locality` | case- and space-insensitive exact match |
+| `category` | `apartment`, `independent_house`, `villa`, `plot`, `commercial` |
+| `minPrice`, `maxPrice` | whole rupees |
+| `minBedrooms` | |
+| `minArea`, `maxArea` | sq ft; plot area when `category=plot`, otherwise built-up area |
+| `sort` | `newest` (default), `price_asc`, `price_desc` |
+| `page`, `limit` | default 1 / 12, max limit 50 |
+
+**200** `{ properties }` with `meta`.
+
+### `GET /properties/:id`
+Public listings in the public shape. The owner (any status, for preview) and moderators get the full listing. Otherwise **404**.
+
+### `POST /properties`
+Permission `property:create`. Creates a **draft**. Body: `title` and `category` required; `description`, `price`, `location`, `specs`, `amenities` optional. See [DATA_MODEL.md](DATA_MODEL.md) for field rules. **201** `{ property }`.
+
+### `PATCH /properties/:id`
+Own listings only (others → 404). Any subset of the create fields; `location` and `specs` are merged, and `null` clears a spec.
+Allowed in `draft`, `changes_requested`, `approved`, `paused`. Editing an approved/paused listing moves it back to `submitted`. **409** `INVALID_STATUS` otherwise, **409** `CONFLICT` if someone else saved first.
+
+### `DELETE /properties/:id`
+Own drafts only. **204**. **409** for any other status.
+
+### `POST /properties/:id/submit`
+From `draft` or `changes_requested`. **400** `INCOMPLETE_LISTING` with `details` listing missing fields.
+
+### `POST /properties/:id/pause` · `/resume` · `/mark-sold`
+Pause: approved → paused. Resume: paused → approved (**403** `PAUSED_BY_ADMIN` if a moderator paused it). Mark sold: approved/paused → sold.
+
+## Owner portal
+
+### `GET /owner/properties`
+Permission `property:manage_own`. The user's listings in every status, most recently updated first. Query `status`, `page`, `limit`. **200** `{ properties }` with `meta`.
+
 ## User object
 
 ```json
@@ -111,4 +170,6 @@ Permission `user:view` (support, ops_admin, super_admin).
 ## Not yet implemented
 
 - `POST /auth/forgot-password`: needs an email provider (BRD open decision 6).
-- Properties, enquiries, favourites, moderation, packages: upcoming.
+- Property image upload: next.
+- Moderation-outcome notifications (FR-065): needs an email provider.
+- Enquiries, favourites, packages: upcoming.

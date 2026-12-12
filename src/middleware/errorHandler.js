@@ -30,6 +30,11 @@ function toAppError(err) {
     return new AppError(400, 'INVALID_ID', `Invalid ${err.path}.`);
   }
 
+  // Optimistic concurrency: someone else saved this document after we loaded it.
+  if (err instanceof mongoose.Error.VersionError) {
+    return new AppError(409, 'CONFLICT', 'This record was changed by someone else. Reload and try again.');
+  }
+
   // MongoDB unique index violation (e.g. two users with the same email).
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue ?? {})[0] ?? 'field';
