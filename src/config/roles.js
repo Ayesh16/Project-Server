@@ -1,0 +1,60 @@
+// Role-based access control (BRD section 5).
+//
+// Code never checks "is this user an admin?". It checks "does this user's role
+// grant permission X?". Changing what a role may do then means editing this
+// one file, not hunting through every route.
+
+export const ROLES = Object.freeze({
+  BUYER: 'buyer',
+  OWNER: 'owner',
+  AGENT: 'agent',
+  MODERATOR: 'moderator',
+  SUPPORT: 'support',
+  OPS_ADMIN: 'ops_admin',
+  SUPER_ADMIN: 'super_admin',
+});
+
+// Roles a person may choose when signing up. Staff roles are created only by
+// the create-admin script (and later by a super admin), never by self sign-up.
+export const PUBLIC_ROLES = [ROLES.BUYER, ROLES.OWNER, ROLES.AGENT];
+export const STAFF_ROLES = [ROLES.MODERATOR, ROLES.SUPPORT, ROLES.OPS_ADMIN, ROLES.SUPER_ADMIN];
+
+export const PERMISSIONS = Object.freeze({
+  PROFILE_MANAGE_OWN: 'profile:manage_own',
+  FAVOURITE_MANAGE: 'favourite:manage',
+  ENQUIRY_CREATE: 'enquiry:create',
+  ENQUIRY_VIEW_OWN: 'enquiry:view_own',
+  PROPERTY_CREATE: 'property:create',
+  PROPERTY_MANAGE_OWN: 'property:manage_own',
+  ENQUIRY_MANAGE_RECEIVED: 'enquiry:manage_received',
+  MODERATION_REVIEW: 'moderation:review',
+  REPORT_REVIEW: 'report:review',
+  SUPPORT_CASE_MANAGE: 'support:case_manage',
+  USER_VIEW: 'user:view',
+  CATALOG_MANAGE: 'catalog:manage', // categories, locations, options
+  PACKAGE_MANAGE: 'package:manage',
+  AUDIT_VIEW: 'audit:view',
+  ADMIN_MANAGE: 'admin:manage',
+});
+
+const P = PERMISSIONS;
+const BUYER_PERMS = [P.PROFILE_MANAGE_OWN, P.FAVOURITE_MANAGE, P.ENQUIRY_CREATE, P.ENQUIRY_VIEW_OWN];
+const LISTER_PERMS = [P.PROFILE_MANAGE_OWN, P.PROPERTY_CREATE, P.PROPERTY_MANAGE_OWN, P.ENQUIRY_MANAGE_RECEIVED];
+
+const ROLE_PERMISSIONS = {
+  [ROLES.BUYER]: BUYER_PERMS,
+  [ROLES.OWNER]: LISTER_PERMS,
+  [ROLES.AGENT]: LISTER_PERMS,
+  [ROLES.MODERATOR]: [P.PROFILE_MANAGE_OWN, P.MODERATION_REVIEW, P.REPORT_REVIEW],
+  [ROLES.SUPPORT]: [P.PROFILE_MANAGE_OWN, P.SUPPORT_CASE_MANAGE, P.USER_VIEW],
+  [ROLES.OPS_ADMIN]: [P.PROFILE_MANAGE_OWN, P.USER_VIEW, P.CATALOG_MANAGE, P.PACKAGE_MANAGE, P.AUDIT_VIEW],
+  [ROLES.SUPER_ADMIN]: Object.values(P),
+};
+
+export function hasPermission(role, permission) {
+  return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
+}
+
+export function permissionsFor(role) {
+  return ROLE_PERMISSIONS[role] ?? [];
+}

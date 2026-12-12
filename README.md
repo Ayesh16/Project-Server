@@ -36,3 +36,10 @@ API runs on http://localhost:4000. Check it with `GET /api/v1/health`, which rep
 |---|---|
 | `npm run dev` | Start with auto-reload (`node --watch`) |
 | `npm start` | Start for production |
+| `npm test` | Run the API tests (uses a throwaway in-memory MongoDB, no install needed) |
+| `npm run create-admin -- --email a@b.com --name "Admin" --password "<12+ chars>"` | Create the first staff account (`--role` defaults to `super_admin`) |
+
+`JWT_SECRET` must be at least 32 random characters. Generate one with:
+`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+
+Endpoints are documented in [docs/API_SPEC.md](docs/API_SPEC.md).

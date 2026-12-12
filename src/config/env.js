@@ -1,4 +1,8 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+
+// Load .env into process.env. Values already set (e.g. by the test runner or
+// the hosting platform) are NOT overwritten.
+dotenv.config({ quiet: true });
 
 // Central place to read environment variables, so the rest of the code
 // never touches process.env directly.
@@ -15,5 +19,13 @@ const env = {
   customerWebUrl: process.env.CUSTOMER_WEB_URL,
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
 };
+
+env.isProduction = env.nodeEnv === 'production';
+env.isTest = env.nodeEnv === 'test';
+
+// Fail fast: better to refuse to start than to run with forgeable login tokens.
+if (!env.jwtSecret || env.jwtSecret.length < 32) {
+  throw new Error('JWT_SECRET must be set to a random string of at least 32 characters (see .env.example).');
+}
 
 export default env;
