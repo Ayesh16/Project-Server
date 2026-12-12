@@ -1,5 +1,8 @@
 import AuditLog from '../models/AuditLog.js';
 
+// The actor for things EstateHub does by itself (scheduled jobs).
+export const SYSTEM_ACTOR = Object.freeze({ _id: undefined, role: 'system' });
+
 export function recordAudit({ actor, action, target, reason, metadata }) {
   return AuditLog.create({
     actor: actor._id,

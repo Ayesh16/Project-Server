@@ -38,6 +38,7 @@ router.post('/:id/submit', ...ownListing, ownerAction('submit'));
 router.post('/:id/pause', ...ownListing, ownerAction('pause'));
 router.post('/:id/resume', ...ownListing, ownerAction('resume'));
 router.post('/:id/mark-sold', ...ownListing, ownerAction('mark_sold'));
+router.post('/:id/renew', ...ownListing, ownerAction('renew'));
 
 // Images (FR-044). The ownership check runs before multer reads the upload.
 router.post('/:id/images', ...ownListing, uploadPropertyImages, addImages);

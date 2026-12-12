@@ -14,7 +14,8 @@
     "start": "node src/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "create-admin": "node scripts/create-admin.js"
+    "create-admin": "node scripts/create-admin.js",
+    "expire-listings": "node scripts/expire-listings.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

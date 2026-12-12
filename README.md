@@ -45,6 +45,12 @@ API runs on http://localhost:4000. Check it with `GET /api/v1/health`, which rep
 | `npm start` | Start for production |
 | `npm test` | Run the API tests (uses a throwaway in-memory MongoDB, no install needed) |
 | `npm run create-admin -- --email a@b.com --name "Admin" --password "<12+ chars>"` | Create the first staff account (`--role` defaults to `super_admin`) |
+| `npm run expire-listings` | Expire listings whose 90 days have ended, then exit (`scripts/expire-listings.js`) |
+
+**Listing expiry.** Listings stay live for 90 days. The API marks overdue ones `expired`
+by itself every hour (`EXPIRY_JOB_INTERVAL_MINUTES`, default 60). When running several API
+servers, set it to `0` and have the hosting platform's scheduler run `npm run expire-listings`
+instead. Running it twice, or on two servers at once, is harmless.
 
 `JWT_SECRET` must be at least 32 random characters. Generate one with:
 `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`

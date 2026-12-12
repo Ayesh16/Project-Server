@@ -109,7 +109,7 @@ export async function deleteProperty(req, res) {
   res.status(204).end();
 }
 
-// POST /api/v1/properties/:id/{submit|pause|resume|mark-sold}
+// POST /api/v1/properties/:id/{submit|pause|resume|mark-sold|renew}
 // One handler for all owner status actions; the workflow decides what is allowed.
 // (own listing)
 export function ownerAction(action) {

@@ -63,6 +63,9 @@ const LISTINGS = [
   },
   {
     by: 'owner',
+    // Its 90 days ended two days ago: the expiry job marks it expired as soon
+    // as the API starts, so the owner portal can show "Renew".
+    expiresInDays: -2,
     title: 'DTCP approved residential plot near ring road',
     category: 'plot',
     price: 3_600_000,
@@ -83,6 +86,7 @@ const LISTINGS = [
   },
   {
     by: 'owner',
+    expiresInDays: 5, // inside the renewal window: still live, and renewable
     title: 'Affordable 2 BHK apartment close to bus stand',
     category: 'apartment',
     price: 4_200_000,
@@ -180,8 +184,10 @@ export async function seedSampleData() {
 
   const now = Date.now();
   for (const [i, l] of LISTINGS.entries()) {
-    const { by, colour, status = PROPERTY_STATUS.APPROVED, waitingHours, ...fields } = l;
+    const { by, colour, status = PROPERTY_STATUS.APPROVED, waitingHours, expiresInDays, ...fields } = l;
     const live = status === PROPERTY_STATUS.APPROVED;
+    // Published i days ago, or for listings near expiry, 90 days before the expiry date.
+    const publishedAt = expiresInDays == null ? now - i * day : now + (expiresInDays - LISTING_VALIDITY_DAYS) * day;
     const property = new Property({
       ...fields,
       description: description(l),
@@ -190,9 +196,9 @@ export async function seedSampleData() {
       status,
       ...(live
         ? {
-            publishedAt: new Date(now - i * day), // spread over the last week, for "newest" sorting
-            expiresAt: new Date(now + LISTING_VALIDITY_DAYS * day),
-            moderation: { submittedAt: new Date(now - i * day - day), lastAction: 'approve', decidedAt: new Date(now - i * day) },
+            publishedAt: new Date(publishedAt), // spread over the last week, for "newest" sorting
+            expiresAt: new Date(publishedAt + LISTING_VALIDITY_DAYS * day),
+            moderation: { submittedAt: new Date(publishedAt - day), lastAction: 'approve', decidedAt: new Date(publishedAt) },
           }
         : { moderation: { submittedAt: new Date(now - waitingHours * 3600_000) } }),
     });

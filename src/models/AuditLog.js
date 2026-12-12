@@ -4,7 +4,9 @@ import mongoose from 'mongoose';
 // never edited or deleted, so they remain a trustworthy history.
 const auditLogSchema = new mongoose.Schema(
   {
-    actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // No actor = done automatically by EstateHub (actorRole 'system'), such as
+    // the scheduled job that expires listings.
+    actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     actorRole: { type: String, required: true },
     action: { type: String, required: true }, // e.g. 'property.approve'
     targetType: { type: String, required: true }, // e.g. 'Property'

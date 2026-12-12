@@ -53,7 +53,7 @@ Plus for all: title, description, price, location.locality, location.city, locat
 
 **Publicly visible** only when `status = approved` **and** `expiresAt > now`.
 
-Indexes: `reference` (unique); `{status, location.cityKey, category, price}`; `{status, publishedAt}`; `{status, moderation.submittedAt}`; `{listedBy, createdAt}`.
+Indexes: `reference` (unique); `{status, location.cityKey, category, price}`; `{status, publishedAt}`; `{status, moderation.submittedAt}`; `{status, expiresAt}` (expiry job); `{listedBy, createdAt}`.
 
 ### Listing lifecycle
 
@@ -63,9 +63,12 @@ draft ──submit──▶ submitted ──start_review──▶ under_review
                      ├──────── approve ───────────┼──▶ approved ⇄ paused
                      ├──── request_changes ───────┼──▶ changes_requested ──submit──▶ submitted
                      └──────── reject ────────────┴──▶ rejected (final)
-approved / paused ──mark_sold──▶ sold          any ──remove (moderator)──▶ removed
+approved / paused / expired ──mark_sold──▶ sold          any ──remove (moderator)──▶ removed
+approved / paused (by owner) ──expire (job, after expiresAt)──▶ expired ──renew──▶ approved
 editing an approved / paused listing ──▶ submitted (re-review)
 ```
+
+Renewing (owner, from 7 days before `expiresAt`) adds 90 days to the current expiry date, or to today if it has passed. Listings paused by a moderator are not expired by the job and cannot be renewed by the owner.
 
 Owners can edit in `draft`, `changes_requested`, `approved`, `paused`; only `draft` can be deleted.
 Rules live in [`src/services/listingWorkflow.js`](../src/services/listingWorkflow.js).
@@ -101,7 +104,7 @@ Insert-only record of staff actions. `createdAt` only.
 
 | Field | Type | Notes |
 |---|---|---|
-| `actor` | ObjectId → User | |
+| `actor` | ObjectId → User | empty for automatic actions (`actorRole: system`) |
 | `actorRole` | string | role at the time |
 | `action` | string | e.g. `property.approve` |
 | `targetType` / `targetId` | string / ObjectId | e.g. `Property` |

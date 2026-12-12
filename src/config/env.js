@@ -18,6 +18,9 @@ const env = {
     .filter(Boolean),
   customerWebUrl: process.env.CUSTOMER_WEB_URL,
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
+  // How often the API expires listings past their date. 0 turns it off (for
+  // when the hosting platform runs `npm run expire-listings` on a schedule).
+  expiryJobIntervalMinutes: Number(process.env.EXPIRY_JOB_INTERVAL_MINUTES ?? 60),
 };
 
 // Public base URL of this API, used to build image URLs.

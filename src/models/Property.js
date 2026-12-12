@@ -131,6 +131,7 @@ const propertySchema = new Schema(
 propertySchema.index({ status: 1, 'location.cityKey': 1, category: 1, price: 1 });
 propertySchema.index({ status: 1, publishedAt: -1 });
 propertySchema.index({ status: 1, 'moderation.submittedAt': 1 }); // moderation queue
+propertySchema.index({ status: 1, expiresAt: 1 }); // the expiry job: live listings past their date
 propertySchema.index({ listedBy: 1, createdAt: -1 }); // "my properties"
 
 // Runs before every validation (and therefore before every save).

@@ -39,6 +39,11 @@ export const IMAGE_RULES = Object.freeze({
 // How long an approved listing stays public before it expires (BRD open decision 9).
 export const LISTING_VALIDITY_DAYS = 90;
 
+// An owner may renew a listing from this many days before it expires (and at
+// any time after). Renewing adds LISTING_VALIDITY_DAYS to the current expiry
+// date, so renewing early never loses the days that were left.
+export const RENEWAL_WINDOW_DAYS = 7;
+
 // FR-047 statuses, plus `removed` for admin takedowns.
 export const PROPERTY_STATUS = Object.freeze({
   DRAFT: 'draft',

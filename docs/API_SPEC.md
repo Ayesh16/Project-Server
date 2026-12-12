@@ -120,6 +120,7 @@ Permission `audit:view` (ops_admin, super_admin). Newest first. Query `targetTyp
   "action": "property.reject", "targetType": "Property", "targetId": "...", "reason": "...",
   "metadata": { "fromStatus": "submitted", "toStatus": "rejected", "reference": "EH000012" }, "createdAt": "..." }
 ```
+Entries made automatically (the listing expiry job) have `actor: null` and `actorRole: "system"`.
 
 ### `GET /admin/moderation`
 Permission `moderation:review`. Listings in `submitted` / `under_review`, oldest submission first.
@@ -173,7 +174,13 @@ Own drafts only. **204**. **409** for any other status.
 From `draft` or `changes_requested`. **400** `INCOMPLETE_LISTING` with `details` listing missing fields (including `images` when there are none).
 
 ### `POST /properties/:id/pause` · `/resume` · `/mark-sold`
-Pause: approved → paused. Resume: paused → approved (**403** `PAUSED_BY_ADMIN` if a moderator paused it). Mark sold: approved/paused → sold.
+Pause: approved → paused. Resume: paused → approved (**403** `PAUSED_BY_ADMIN` if a moderator paused it; **409** `LISTING_EXPIRED` if its expiry date has passed, so renew first). Mark sold: approved/paused/expired → sold.
+
+### `POST /properties/:id/renew`
+Extends a listing by 90 days. Allowed from 7 days before `expiresAt` onwards, in status approved, paused or expired. The new `expiresAt` is the old one + 90 days (renewing early loses nothing), or today + 90 days if it had already passed. Expired → approved; approved and paused keep their status. **409** `RENEWAL_TOO_EARLY` before the window; **403** `PAUSED_BY_ADMIN` if a moderator paused it.
+
+### Listing expiry
+A listing stops being public the moment `expiresAt` passes. A scheduled job then changes its status from approved or paused (by the owner) to `expired` and writes a `property.expire` audit entry with `actor: null`, `actorRole: "system"`. Listings a moderator paused are never expired automatically. The job runs inside the API every `EXPIRY_JOB_INTERVAL_MINUTES` (default 60; `0` turns it off), or once per run with `npm run expire-listings`.
 
 ### `POST /properties/:id/images`
 Own listings in an editable status (`draft`, `changes_requested`, `approved`, `paused`).
