@@ -11,3 +11,4 @@ uploads/*
 !uploads/.gitkeep
 *.code-workspace
 tests/.uploads/
+.dev-memory/
