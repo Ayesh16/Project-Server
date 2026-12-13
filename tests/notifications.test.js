@@ -6,6 +6,7 @@ import Property from '../src/models/Property.js';
 import User from '../src/models/User.js';
 import { outbox } from '../src/services/email.service.js';
 import { expireListings, runExpiryJob, sendExpiryReminders } from '../src/services/expiryJob.js';
+import { istDate } from '../src/validators/enquiry.validators.js';
 import { ownerAgent, publishedListing, registeredAgent, sampleListing, staffAgent, uploadImages } from './helpers.js';
 
 const N = '/api/v1/notifications';
@@ -97,6 +98,30 @@ describe('enquiry notifications (FR-072)', () => {
     expect(n.body).toContain('Priya Raman');
     expect(n.body).toContain('Is parking included?');
     expect(await notificationsOf('priya@example.com')).toHaveLength(0);
+  });
+
+  it('calls a visit request a visit request, with the preferred date', async () => {
+    const owner = await ownerAgent();
+    const mod = await staffAgent('moderator');
+    const listing = await publishedListing(owner, mod);
+    await Notification.deleteMany({});
+    const buyer = await registeredAgent();
+    const preferredDate = istDate(3);
+
+    await buyer
+      .post('/api/v1/enquiries')
+      .send({
+        propertyId: listing.id,
+        type: 'visit_request',
+        message: 'Can I see the flat this weekend?',
+        visit: { preferredDate, timeSlot: 'morning' },
+        shareContact: true,
+      })
+      .expect(201);
+
+    const [n] = await notificationsOf(OWNER_EMAIL);
+    expect(n.title).toBe(`New visit request for ${listing.reference}`);
+    expect(n.body).toContain(`Preferred visit: ${preferredDate}, morning.`);
   });
 });
 

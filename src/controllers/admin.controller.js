@@ -1,6 +1,8 @@
 import User, { USER_STATUS } from '../models/User.js';
 import Property from '../models/Property.js';
 import AuditLog from '../models/AuditLog.js';
+import Report from '../models/Report.js';
+import { REPORT_STATUS } from '../config/report.js';
 import { PERMISSIONS, STAFF_ROLES, hasPermission } from '../config/roles.js';
 import { PROPERTY_STATUS } from '../config/property.js';
 import { auditView, recordAudit } from '../services/audit.service.js';
@@ -39,6 +41,15 @@ export async function dashboardStats(req, res) {
       User.countDocuments({ createdAt: { $gte: weekAgo } }),
     ]);
     data.users = { byRole: Object.fromEntries(byRole.map((r) => [r._id, r.count])), suspended, newThisWeek };
+  }
+
+  if (can(PERMISSIONS.REPORT_REVIEW)) {
+    const [open, targets, oldest] = await Promise.all([
+      Report.countDocuments({ status: REPORT_STATUS.OPEN }),
+      Report.distinct('targetId', { status: REPORT_STATUS.OPEN }),
+      Report.findOne({ status: REPORT_STATUS.OPEN }).sort({ createdAt: 1 }).select('createdAt'),
+    ]);
+    data.reports = { open, openCases: targets.length, oldestOpenSince: oldest?.createdAt ?? null };
   }
 
   if (can(PERMISSIONS.AUDIT_VIEW)) {

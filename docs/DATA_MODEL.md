@@ -123,7 +123,7 @@ Indexes: `{targetType, targetId, createdAt}`, `{actor, createdAt}`.
 | Field | Type | Notes |
 |---|---|---|
 | `user` | ObjectId → User | recipient; never returned |
-| `type` | enum | `listing.approved`, `listing.rejected`, `listing.changes_requested`, `listing.paused`, `listing.removed`, `listing.expiring`, `listing.expired`, `enquiry.received` |
+| `type` | enum | `listing.approved`, `listing.rejected`, `listing.changes_requested`, `listing.paused`, `listing.removed`, `listing.expiring`, `listing.expired`, `enquiry.received`, `report.resolved` |
 | `title`, `body` | string | stored ready to show (a snapshot: later edits to the listing don't change it) |
 | `link` | string | path on the customer website |
 | `readAt` | date | empty = unread |
@@ -131,10 +131,29 @@ Indexes: `{targetType, targetId, createdAt}`, `{actor, createdAt}`.
 
 Indexes: `{user, createdAt}`, `{user, readAt}`, TTL on `createdAt` (deleted after 180 days).
 
+## Report — `reports`
+
+One person's report about a live listing or about the buyer behind an enquiry (BR-14, FR-066). Several reports about the same target are reviewed together.
+
+| Field | Type | Notes |
+|---|---|---|
+| `reference` | string | `RP000001`, unique |
+| `reporter` | ObjectId → User | never shown to the reported person |
+| `reporterRole` | string | role at the time |
+| `targetType` / `targetId` | `Property` \| `User` / ObjectId | what was reported |
+| `property`, `propertyReference`, `propertyTitle` | | snapshot of the listing involved |
+| `enquiry`, `enquiryReference`, `enquiryMessage` | | for reports about a buyer: snapshot of their enquiry (the evidence) |
+| `reason` | string | per target type, see `src/config/report.js` |
+| `details` | string | ≤ 1000; required (≥ 10) for `other` |
+| `status` | enum | `open` → `actioned` \| `dismissed` |
+| `resolution` | `{ note, by → User, at }` | staff-only note |
+
+Indexes: `{status, targetType, createdAt}` (queue), `{targetType, targetId, status}` (one case), `{reporter, createdAt}` (daily limit), and a **partial unique** `{reporter, targetType, targetId}` covering only `open`, so a person has at most one open report per target.
+
 ## Counter — `counters`
 
-`{ _id: 'property' | 'enquiry', seq: Number }` — atomic `$inc` for sequential references.
+`{ _id: 'property' | 'enquiry' | 'report', seq: Number }` — atomic `$inc` for sequential references.
 
 ## Upcoming
 
-Location, Package, Entitlement, Promotion, Payment, Report (BRD section 9).
+Location, Package, Entitlement, Promotion, Payment (BRD section 9).

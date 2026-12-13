@@ -62,8 +62,11 @@ There is no sample support or super-admin account. Create one with `npm run crea
 - **1 expired listing:** the Madurai plot. It was 2 days past its date, and the startup job expired it.
 - **1 live listing in its last 5 days:** the Salem 2 BHK. The startup job sent the owner a reminder.
 - **2 listings waiting for moderation:** the Saibaba Colony duplex and the Anna Nagar 1 BHK.
+- **3 open reports:**
+  - 2 about the agent's Thiruvanmiyur flat: fraud, from Priya, and wrong photos, from the owner
+  - 1 about the agent's Tiruchirappalli shop: "sold", from Priya, 30 hours old, so it shows as overdue
 
-Because of these, the owner's notification bell shows **2** on first login.
+Because of these, the owner's notification bell shows **2** on first login, and the admin app's Reports badge shows **2**.
 
 ---
 
@@ -82,6 +85,7 @@ Because of these, the owner's notification bell shows **2** on first login.
 | Enquiry privacy and access control | `enquiries.test.js` (FR-074) | S-02 | — |
 | Listing expiry and renewal | `expiry.test.js`, `notifications.test.js` | O-07, O-08 | — |
 | Notifications (FR-065, FR-072) | `notifications.test.js` | N-01 to N-04 | SMS/WhatsApp not built |
+| Reports and complaints (BR-14, FR-066) | `reports.test.js` | RP-01 to RP-08 | Evidence uploads not built (text details only) |
 | Package entitlement and promotion expiry | — | — | **Not built yet** (FR-080 to FR-085) |
 | Admin audit logs | `admin.test.js`, `expiry.test.js`, `property.test.js` | A-05 | — |
 | Responsive layouts and accessibility | — | R-01 to R-05 | Manual only; no automated accessibility scan yet |
@@ -94,7 +98,7 @@ Because of these, the owner's notification bell shows **2** on first login.
 - FR-027: similar listings.
 - FR-036: account closure requested by the user. Admins can see closed accounts, but users can't close their own yet.
 - FR-051: listing view counts.
-- FR-066 / FR-067: user reports, and managing categories and locations.
+- FR-067: managing categories, locations and package settings.
 
 ---
 
@@ -148,6 +152,15 @@ The test names in each file describe the rules they check. The most important on
   - the email preference is respected
   - user text is escaped in HTML emails
   - nobody can see or change another user's notifications
+- **Reports:**
+  - live listings only, and not your own
+  - a lister can report only buyers whose enquiries they received
+  - one open report per person per target (even with two at the same moment)
+  - 10 a day per person
+  - the queue groups reports by target, fraud first
+  - moderators see no email or phone for reported users
+  - resolving closes every open report on the target, is audit-logged, and tells each reporter without the internal note
+  - two moderators resolving at once: each report is announced only once
 - **Admin:**
   - stats show only the sections a role may see
   - staff accounts and the admin's own account are protected
@@ -211,6 +224,19 @@ Run these on fresh data: restart `dev:memory` first. Record each case as Pass or
 | N-02 | Do A-02 (approve) and B-11 (enquiry on an owner listing); wait up to 1 minute | The owner's bell count goes up by 2, and matching emails appear via "View it:" links. A rejection or change request includes the moderator's reason. |
 | N-03 | Click a notification; then "Mark all as read" | It opens the linked page and the count drops by one. Mark all: count 0, "All caught up". |
 | N-04 | Profile → untick "Email me about my listings and enquiries" → Save → have a buyer send an enquiry | A website notification appears, but no email is sent. Password-reset emails still arrive (account emails can't be switched off). |
+
+### Reports and complaints
+
+| ID | Steps | Expected result |
+|---|---|---|
+| RP-01 | Logged out, open a live listing → "Report this listing" | Taken to login with "Log in to report a listing." |
+| RP-02 | As Priya, open the villa → Report this listing → Send with no reason; then "Something else" with "bad"; then "Duplicate" | "Choose a reason"; then a request for at least 10 characters; then "Thank you…" with a reference (RP…), and a note that the lister isn't told who reported |
+| RP-03 | As Priya, report the Thiruvanmiyur flat (already reported in the sample data) | "You have already reported this (RP000001)…" |
+| RP-04 | Priya sends an enquiry to the owner; as the owner, Portal → Enquiries → "Report this buyer" → Spam | Success with a reference |
+| RP-05 | Admin app as the moderator → Dashboard and Reports | A Reports section and a menu badge. The queue lists the Thiruvanmiyur flat first (fraud, 2 reports); the 30-hour-old report is marked overdue. |
+| RP-06 | Open the Thiruvanmiyur case → Action taken → enter a note → Confirm | "Resolved 2 reports…". No open reports remain; the listing's History shows "took action on 2 reports"; Priya and the owner each get "Update on your report" (on the website and by email), without the note. |
+| RP-07 | Open the report about Priya → Dismiss with a note | The case shows her enquiry message as evidence, her status and no email address. The owner is told nothing broke the rules. |
+| RP-08 | As ops@example.com, open /reports in the admin app | No Reports menu link; the page says there's no access |
 
 ---
 
@@ -277,4 +303,5 @@ For each failure, record:
 
 | Date | Server API | Customer web | Admin | Manual |
 |---|---|---|---|---|
+| 2026-12-13 (reports) | 173 / 173 pass (10 files) | 29 / 29 pass, build OK | 25 / 25 pass, build OK | Scripted browser run of RP-01 to RP-07 passed, with no page errors; phone width has no sideways scrolling. |
 | 2026-12-13 | 155 / 155 pass (9 files) | 29 / 29 pass, build OK | 25 / 25 pass (2 files) | Scripted browser runs for password reset and notifications passed. The full manual pass in section 5 has not been run yet. |

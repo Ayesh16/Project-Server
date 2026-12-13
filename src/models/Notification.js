@@ -23,6 +23,7 @@ export const NOTIFICATION_TYPES = Object.freeze([
   'listing.expiring',
   'listing.expired',
   'enquiry.received',
+  'report.resolved',
 ]);
 
 const notificationSchema = new Schema(

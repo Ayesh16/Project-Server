@@ -55,7 +55,12 @@ once when a listing has 7 days left, and tells them when it has expired.
 
 **Notifications.** `src/services/notification.service.js` stores each notification for the
 website's bell and emails it too (users can turn the emails off in their profile). They are
-sent for moderation decisions, new enquiries, and listing expiry.
+sent for moderation decisions, new enquiries, listing expiry, and resolved reports.
+
+**Reports.** Buyers, owners and agents can report a live listing, and listers can report the
+buyer behind an enquiry (`POST /reports`). Moderators see them grouped by listing or user in the
+admin app and resolve them with an internal note; each reporter is told the outcome. `dev:memory`
+seeds three open reports.
 
 **Email.** Password-reset emails go through `src/services/email.service.js`. In development,
 with no `SMTP_HOST` set, it uses [Ethereal](https://ethereal.email), a free fake mail service:

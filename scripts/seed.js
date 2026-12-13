@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import User from '../src/models/User.js';
 import Property from '../src/models/Property.js';
+import Report from '../src/models/Report.js';
 import { LEGAL_VERSIONS } from '../src/config/legal.js';
 import { LISTING_VALIDITY_DAYS, PROPERTY_STATUS } from '../src/config/property.js';
 import { processImage } from '../src/services/image.service.js';
@@ -132,6 +133,31 @@ const LISTINGS = [
   },
 ];
 
+// Fictional reports about two of the agent's live listings.
+const SAMPLE_REPORTS = [
+  {
+    listing: 'Sea-facing 2 BHK flat in Thiruvanmiyur',
+    by: 'buyer',
+    reason: 'fraud',
+    details: 'On the phone they asked for a ₹25,000 token advance before showing the flat.',
+    hoursAgo: 3,
+  },
+  {
+    listing: 'Sea-facing 2 BHK flat in Thiruvanmiyur',
+    by: 'owner',
+    reason: 'wrong_photos',
+    details: 'These photos look like a different building on the same street.',
+    hoursAgo: 2,
+  },
+  {
+    listing: 'Ground floor commercial space on main road',
+    by: 'buyer',
+    reason: 'not_available',
+    details: 'I called and was told it was sold last month.',
+    hoursAgo: 30,
+  },
+];
+
 const description = (l) =>
   `${l.title} in ${l.location.locality}, ${l.location.city}. Sample listing for local development only. ` +
   'Well connected to schools, hospitals and public transport, with clear documents ready for verification.';
@@ -183,6 +209,7 @@ export async function seedSampleData() {
   }
 
   const now = Date.now();
+  const properties = {}; // by title, for the sample reports
   for (const [i, l] of LISTINGS.entries()) {
     const { by, colour, status = PROPERTY_STATUS.APPROVED, waitingHours, expiresInDays, ...fields } = l;
     const live = status === PROPERTY_STATUS.APPROVED;
@@ -203,9 +230,32 @@ export async function seedSampleData() {
         : { moderation: { submittedAt: new Date(now - waitingHours * 3600_000) } }),
     });
     property.images = await makeImages(property._id, colour);
-    await property.save();
+    properties[l.title] = await property.save();
+  }
+
+  // Sample reports for the admin app's Reports screen (FR-066).
+  for (const r of SAMPLE_REPORTS) {
+    const property = properties[r.listing];
+    const reporter = users[r.by];
+    // timestamps: false keeps our createdAt ("3 hours ago") instead of "now".
+    await new Report({
+      reporter: reporter._id,
+      reporterRole: reporter.role,
+      targetType: 'Property',
+      targetId: property._id,
+      property: property._id,
+      propertyReference: property.reference,
+      propertyTitle: property.title,
+      reason: r.reason,
+      details: r.details,
+      createdAt: new Date(now - r.hoursAgo * 3600_000),
+      updatedAt: new Date(now - r.hoursAgo * 3600_000),
+    }).save({ timestamps: false });
   }
 
   const waiting = LISTINGS.filter((l) => l.status === PROPERTY_STATUS.SUBMITTED).length;
-  console.log(`Seeded ${SAMPLE_ACCOUNTS.length} accounts and ${LISTINGS.length} listings (${waiting} waiting for review).`);
+  console.log(
+    `Seeded ${SAMPLE_ACCOUNTS.length} accounts, ${LISTINGS.length} listings (${waiting} waiting for review) ` +
+      `and ${SAMPLE_REPORTS.length} open reports.`,
+  );
 }

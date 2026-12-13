@@ -94,6 +94,7 @@ Every `/admin` route needs permission `admin:portal` (all staff roles) plus the 
 ### `GET /admin/stats`
 Dashboard counts. Each section is present only if the role may see it:
 `listings: { byStatus: { approved: 12, submitted: 3, ... }, oldestWaitingSince }` with `moderation:review`;
+`reports: { open, openCases, oldestOpenSince }` with `report:review` (`openCases` = listings and users with open reports);
 `users: { byRole: { buyer: 40, ... }, suspended, newThisWeek }` with `user:view`;
 `recentActions` (the last 5 [audit entries](#audit-entry)) with `audit:view`.
 
@@ -150,6 +151,29 @@ Permission `moderation:review`. Body `{ action, reason? }`.
 | `remove` | any | removed | **required** |
 
 Every decision is written to the audit log. **200** `{ property }`. **409** `INVALID_STATUS` if the action is not allowed from the current status.
+
+### `GET /admin/reports`
+Permission `report:review` (moderator, super_admin). Reports grouped into **cases**, one per reported listing or user (FR-066).
+Query `status` (`open` default, `actioned`, `dismissed`), `targetType` (`Property` | `User`), `page`, `limit` (default 20, max 50).
+Open cases come with any `fraud` report first, then oldest first; resolved cases newest resolution first.
+**200** `{ cases }` with `meta`. Each case:
+```json
+{ "targetType": "Property", "targetId": "675a...", "count": 2, "reasons": ["fraud", "wrong_photos"], "urgent": true,
+  "firstReportedAt": "...", "lastReportedAt": "...", "resolvedAt": null,
+  "target": { "id": "675a...", "reference": "EH000002", "title": "...", "location": { "locality": "...", "city": "Chennai" },
+              "status": "approved", "pausedBy": null, "listedBy": { "name": "Meena Realty", "role": "agent" } } }
+```
+For a listing, `target` is a [property summary](#property-summary) plus `status`, `pausedBy` and `listedBy`. For a user, `target` is `{ id, name, role, status, createdAt }` (no email or phone). `target` is `null` if it no longer exists.
+
+### `GET /admin/reports/:targetType/:targetId`
+Permission `report:review`. `targetType` is `property` or `user` (**400** otherwise). Every report about the target, newest first (up to 100), open and resolved.
+**200** `{ targetType, targetId, target, openCount, reports }`. Each report has `reference`, `reason`, `details`, `status`, `createdAt`, `reporter: { id, name, role }`, the context snapshot (`propertyReference`, `propertyTitle`; for a user: `enquiryReference`, `enquiryMessage`) and, once resolved, `resolution: { note, by: { name, role }, at }`. **404** if nothing was ever reported about it.
+
+### `POST /admin/reports/:targetType/:targetId/resolve`
+Permission `report:review`. Body `{ outcome: "actioned" | "dismissed", note }`, note 5–1000 characters (internal: never shown to the reporter or the reported person).
+Resolves **every open report** about the target in one decision. Each report is claimed atomically, so with two moderators at once each report is resolved and announced exactly once. Audit-logged on the target as `report.actioned` / `report.dismissed` with `metadata: { reports, count }`. Each reporter gets a `report.resolved` notification.
+This records the outcome only: pause or remove the listing with `POST /admin/properties/:id/decision`, or suspend the account with `PATCH /admin/users/:id/status`.
+**200** `{ resolved, outcome }`. **409** `NOTHING_TO_RESOLVE` if no report is open (e.g. someone else just resolved them).
 
 ## Properties
 
@@ -276,6 +300,22 @@ Both contain `id`, `reference` (`EQ000001`), `type`, `message`, `visit`, `contac
   "location": { "locality": "Saravanampatti", "city": "Coimbatore" }, "thumbnailUrl": "http://.../..._thumb.webp", "available": true }
 ```
 
+## Reports
+
+Anyone with an account can report a problem to EstateHub (BR-14). Staff review them under [`/admin/reports`](#get-adminreports). The reported person is never told who reported them.
+
+### `POST /reports`
+Permission `report:create` (buyers, owners, agents). Body: **either** `propertyId` **or** `enquiryId`, plus `reason` and `details`.
+
+| Report | Body | Who | Reasons |
+|---|---|---|---|
+| A listing | `{ propertyId }` | anyone except its lister; the listing must be **live** (otherwise **404**) | `fraud`, `wrong_details`, `not_available`, `duplicate`, `wrong_photos`, `offensive`, `other` |
+| The buyer behind an enquiry | `{ enquiryId }` | only the lister who received it (otherwise **404**) | `spam`, `abusive`, `fraud`, `other` |
+
+`details` is optional (up to 1000 characters) except for `other`, which needs at least 10. A report about a buyer keeps a copy of their enquiry message as evidence.
+At most one **open** report per person per listing or user (**409** `DUPLICATE_REPORT`, which names the earlier report), and 10 reports per 24 hours (**429** `REPORT_LIMIT`).
+**201** `{ report: { id, reference, targetType, propertyReference, enquiryReference, reason, details, status, createdAt } }`, reference like `RP000001`. **400** `OWN_LISTING` for your own listing.
+
 ## Notifications
 
 Logged in (any role). Users only ever see and change their own notifications.
@@ -288,6 +328,7 @@ Each notification is stored for the website (kept 180 days, then deleted automat
 | `enquiry.received` | listing owner | a buyer sends an enquiry or visit request (FR-072) |
 | `listing.expiring` | listing owner | 7 days or less left, once per expiry date |
 | `listing.expired` | listing owner | the expiry job expired it |
+| `report.resolved` | the person who reported | a moderator resolved their report: says whether action was taken, never what, and not the moderator's note |
 
 ### `GET /notifications`
 Query: `page` (default 1), `limit` (default 20, max 50), `unread=true` for unread only. Newest first.
@@ -342,4 +383,5 @@ Permission `enquiry:manage_received`. Body `{ status: "contacted" | "closed" }`.
 - Cloud image storage (S3 / Cloudinary / R2): images are on local disk for now; only `src/services/storage.service.js` must change (BRD open decision 6).
 - Moderation of individual images (BRD `PropertyImage` moderation state): images are reviewed as part of the listing.
 - SMS / WhatsApp notifications: only in-app and email for now (`src/services/notification.service.js` is the one place to add channels).
-- Packages, promotions, reports/complaints: upcoming.
+- Packages and promotions: upcoming.
+- Evidence uploads (photos, documents) on reports: reports carry text details only for now.

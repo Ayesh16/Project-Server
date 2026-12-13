@@ -28,6 +28,7 @@ export const PERMISSIONS = Object.freeze({
   PROPERTY_MANAGE_OWN: 'property:manage_own',
   ENQUIRY_MANAGE_RECEIVED: 'enquiry:manage_received',
   MODERATION_REVIEW: 'moderation:review',
+  REPORT_CREATE: 'report:create', // report a listing or a buyer to EstateHub
   REPORT_REVIEW: 'report:review',
   SUPPORT_CASE_MANAGE: 'support:case_manage',
   ADMIN_PORTAL: 'admin:portal', // may sign in to the admin app and see its dashboard
@@ -40,8 +41,10 @@ export const PERMISSIONS = Object.freeze({
 });
 
 const P = PERMISSIONS;
-const BUYER_PERMS = [P.PROFILE_MANAGE_OWN, P.FAVOURITE_MANAGE, P.ENQUIRY_CREATE, P.ENQUIRY_VIEW_OWN];
-const LISTER_PERMS = [P.PROFILE_MANAGE_OWN, P.PROPERTY_CREATE, P.PROPERTY_MANAGE_OWN, P.ENQUIRY_MANAGE_RECEIVED];
+const BUYER_PERMS = [P.PROFILE_MANAGE_OWN, P.FAVOURITE_MANAGE, P.ENQUIRY_CREATE, P.ENQUIRY_VIEW_OWN, P.REPORT_CREATE];
+const LISTER_PERMS = [
+  P.PROFILE_MANAGE_OWN, P.PROPERTY_CREATE, P.PROPERTY_MANAGE_OWN, P.ENQUIRY_MANAGE_RECEIVED, P.REPORT_CREATE,
+];
 
 const ROLE_PERMISSIONS = {
   [ROLES.BUYER]: BUYER_PERMS,

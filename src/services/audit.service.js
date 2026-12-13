@@ -8,7 +8,9 @@ export function recordAudit({ actor, action, target, reason, metadata }) {
     actor: actor._id,
     actorRole: actor.role,
     action,
-    targetType: target.constructor.modelName,
+    // A Mongoose document knows its model name; a plain { _id, modelName }
+    // stands in for a target that no longer exists.
+    targetType: target.constructor.modelName ?? target.modelName,
     targetId: target._id,
     reason,
     metadata,

@@ -128,7 +128,7 @@ export function expiredMessage(property) {
 // FR-072. The buyer agreed to share their contact details with this lister,
 // so their name and message may appear in the lister's email.
 export function enquiryMessage(enquiry, property) {
-  const isVisit = enquiry.type === 'visit';
+  const isVisit = enquiry.type === 'visit_request';
   const preview = enquiry.message.length > 300 ? `${enquiry.message.slice(0, 300)}…` : enquiry.message;
   const visit = isVisit && enquiry.visit ? `\nPreferred visit: ${enquiry.visit.preferredDate}, ${enquiry.visit.timeSlot}.` : '';
   return {
@@ -138,4 +138,21 @@ export function enquiryMessage(enquiry, property) {
     link: '/portal/enquiries',
     linkLabel: 'Open your inbox',
   };
+}
+
+// Tells the person who reported something what came of it (FR-066). It says
+// THAT action was taken, never WHAT: the other person's account or listing is
+// their own business. The moderator's note is internal and is not included.
+export function reportResolvedMessage(report, outcome) {
+  const about =
+    report.targetType === 'Property'
+      ? `the listing "${report.propertyTitle}" (${report.propertyReference})`
+      : `the buyer who sent you enquiry ${report.enquiryReference}`;
+  const body =
+    outcome === 'actioned'
+      ? `We reviewed your report ${report.reference} about ${about} and took action. ` +
+        'Thank you for helping keep EstateHub trustworthy.'
+      : `We reviewed your report ${report.reference} about ${about} and found that it does not break EstateHub's rules. ` +
+        'If you have more information, you are welcome to report it again.';
+  return { type: 'report.resolved', title: 'Update on your report', body };
 }
