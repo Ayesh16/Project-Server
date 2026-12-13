@@ -3,6 +3,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import fs from 'node:fs/promises';
 import { UPLOAD_ROOT } from '../src/services/storage.service.js';
+import { outbox } from '../src/services/email.service.js';
 
 // Tests run against a real MongoDB that lives only in memory: started before
 // the tests, wiped between them, thrown away after. Your dev data is never touched.
@@ -15,6 +16,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  outbox.length = 0; // emails "sent" by the last test
   const collections = await mongoose.connection.db.collections();
   await Promise.all(collections.map((c) => c.deleteMany({})));
 });

@@ -2,6 +2,7 @@ import Enquiry from '../models/Enquiry.js';
 import Property from '../models/Property.js';
 import { LEGAL_VERSIONS } from '../config/legal.js';
 import { ENQUIRY_RULES, ENQUIRY_TRANSITIONS, OPEN_ENQUIRY_STATUSES } from '../config/enquiry.js';
+import { enquiryMessage, notify } from '../services/notification.service.js';
 import AppError from '../utils/AppError.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -82,8 +83,8 @@ export async function createEnquiry(req, res) {
     throw err;
   }
 
-  // TODO FR-072: notify the lister by email/SMS once a provider is chosen
-  // (BRD open decision 6). The enquiry already appears in their inbox.
+  // FR-072: tell the lister (in-app, and by email unless they turned it off).
+  await notify(property.listedBy, enquiryMessage(enquiry, property));
 
   await enquiry.populate([WITH_PROPERTY, WITH_LISTER]);
   res.status(201).json({ success: true, data: { enquiry: buyerView(enquiry) } });

@@ -50,7 +50,12 @@ API runs on http://localhost:4000. Check it with `GET /api/v1/health`, which rep
 **Listing expiry.** Listings stay live for 90 days. The API marks overdue ones `expired`
 by itself every hour (`EXPIRY_JOB_INTERVAL_MINUTES`, default 60). When running several API
 servers, set it to `0` and have the hosting platform's scheduler run `npm run expire-listings`
-instead. Running it twice, or on two servers at once, is harmless.
+instead. Running it twice, or on two servers at once, is harmless. The same job warns owners
+once when a listing has 7 days left, and tells them when it has expired.
+
+**Notifications.** `src/services/notification.service.js` stores each notification for the
+website's bell and emails it too (users can turn the emails off in their profile). They are
+sent for moderation decisions, new enquiries, and listing expiry.
 
 **Email.** Password-reset emails go through `src/services/email.service.js`. In development,
 with no `SMTP_HOST` set, it uses [Ethereal](https://ethereal.email), a free fake mail service:

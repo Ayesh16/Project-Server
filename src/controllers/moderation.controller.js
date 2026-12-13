@@ -3,6 +3,7 @@ import AuditLog from '../models/AuditLog.js';
 import { PROPERTY_STATUS } from '../config/property.js';
 import { applyAction } from '../services/listingWorkflow.js';
 import { auditView, recordAudit } from '../services/audit.service.js';
+import { moderationMessage, notify } from '../services/notification.service.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import AppError from '../utils/AppError.js';
 
@@ -84,8 +85,10 @@ export async function recordDecision(req, res) {
     metadata: { fromStatus: from, toStatus: to, reference: property.reference },
   });
 
-  // TODO (FR-065): notify the owner by email once an email provider is chosen.
-  // Until then the owner sees the decision and reason on their listing.
+  // FR-065: tell the owner. notify() never throws, so the decision stands even
+  // if the email can't be sent.
+  const message = moderationMessage(action, property, reason);
+  if (message) await notify(property.listedBy, message);
 
   res.json({ success: true, data: { property } });
 }

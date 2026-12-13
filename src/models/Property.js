@@ -104,6 +104,9 @@ const propertySchema = new Schema(
     moderation: { type: moderationSchema, default: () => ({}) },
     publishedAt: Date, // first approval
     expiresAt: Date, // stops being public after this
+    // The expiresAt value the "expires soon" reminder was sent for. Renewing
+    // changes expiresAt, so the next reminder is due again automatically.
+    expiryReminderFor: Date,
   },
   {
     timestamps: true,

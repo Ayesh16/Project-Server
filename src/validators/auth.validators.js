@@ -56,5 +56,6 @@ export const updateMeSchema = z
   .object({
     name: name.optional(),
     phone: phone.nullable().optional(), // null removes the phone number
+    emailNotifications: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one field to update' });

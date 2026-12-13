@@ -84,7 +84,7 @@ Logged in. **200** `{ user, permissions }`. The frontend calls this on page load
 Logged in. **200** `{ user }`.
 
 ### `PATCH /users/me`
-Permission `profile:manage_own`. Body: any of `{ name, phone }`; `phone: null` removes it.
+Permission `profile:manage_own`. Body: any of `{ name, phone, emailNotifications }`; `phone: null` removes it; `emailNotifications: false` stops notification emails (in-app notifications and account emails such as password reset continue).
 Email, role and status cannot be changed here. **200** `{ user }`.
 
 ## Admin
@@ -192,6 +192,7 @@ Extends a listing by 90 days. Allowed from 7 days before `expiresAt` onwards, in
 
 ### Listing expiry
 A listing stops being public the moment `expiresAt` passes. A scheduled job then changes its status from approved or paused (by the owner) to `expired` and writes a `property.expire` audit entry with `actor: null`, `actorRole: "system"`. Listings a moderator paused are never expired automatically. The job runs inside the API every `EXPIRY_JOB_INTERVAL_MINUTES` (default 60; `0` turns it off), or once per run with `npm run expire-listings`.
+The same job sends the owner a `listing.expiring` notification once per expiry date when a live listing enters its last 7 days (the renewal window), and a `listing.expired` notification when it expires.
 
 ### `POST /properties/:id/images`
 Own listings in an editable status (`draft`, `changes_requested`, `approved`, `paused`).
@@ -275,6 +276,38 @@ Both contain `id`, `reference` (`EQ000001`), `type`, `message`, `visit`, `contac
   "location": { "locality": "Saravanampatti", "city": "Coimbatore" }, "thumbnailUrl": "http://.../..._thumb.webp", "available": true }
 ```
 
+## Notifications
+
+Logged in (any role). Users only ever see and change their own notifications.
+
+Each notification is stored for the website (kept 180 days, then deleted automatically) and, unless the user set `emailNotifications: false`, also emailed.
+
+| `type` | Sent to | When |
+|---|---|---|
+| `listing.approved`, `listing.rejected`, `listing.changes_requested`, `listing.paused`, `listing.removed` | listing owner | a moderator decision (FR-065); the reason is included |
+| `enquiry.received` | listing owner | a buyer sends an enquiry or visit request (FR-072) |
+| `listing.expiring` | listing owner | 7 days or less left, once per expiry date |
+| `listing.expired` | listing owner | the expiry job expired it |
+
+### `GET /notifications`
+Query: `page` (default 1), `limit` (default 20, max 50), `unread=true` for unread only. Newest first.
+**200** `{ notifications }`, `meta: { page, limit, total, totalPages, unreadCount }`.
+
+### `GET /notifications/unread-count`
+**200** `{ count }`. Cheap; the website polls it every minute.
+
+### `POST /notifications/:id/read`
+**200** `{ notification }`. Calling it again keeps the first `readAt`. **404** if it isn't yours.
+
+### `POST /notifications/read-all`
+**200** `{ updated }`: how many were marked read.
+
+### Notification object
+```json
+{ "id": "675c...", "type": "listing.approved", "title": "Your listing is live", "body": "\"Spacious 3 BHK...\" (EH000001) was approved...", "link": "/portal/listings/675a...", "readAt": null, "createdAt": "2026-12-13T09:00:00.000Z" }
+```
+`link` is a path on the customer website.
+
 ## Owner portal
 
 ### `GET /owner/properties`
@@ -298,6 +331,7 @@ Permission `enquiry:manage_received`. Body `{ status: "contacted" | "closed" }`.
   "status": "active",
   "consents": [{ "type": "terms", "version": "2026-12-01", "accepted": true, "at": "2026-12-12T10:00:00.000Z" }],
   "lastLoginAt": "2026-12-12T10:05:00.000Z",
+  "emailNotifications": true,
   "createdAt": "2026-12-12T10:00:00.000Z",
   "updatedAt": "2026-12-12T10:05:00.000Z"
 }
@@ -307,6 +341,5 @@ Permission `enquiry:manage_received`. Body `{ status: "contacted" | "closed" }`.
 
 - Cloud image storage (S3 / Cloudinary / R2): images are on local disk for now; only `src/services/storage.service.js` must change (BRD open decision 6).
 - Moderation of individual images (BRD `PropertyImage` moderation state): images are reviewed as part of the listing.
-- Moderation-outcome notifications (FR-065): needs an email provider.
-- Enquiry notifications to the lister (FR-072): needs an email/SMS provider. Enquiries already appear in the owner inbox.
+- SMS / WhatsApp notifications: only in-app and email for now (`src/services/notification.service.js` is the one place to add channels).
 - Packages, promotions, reports/complaints: upcoming.

@@ -1,7 +1,10 @@
 import Property from '../models/Property.js';
-import { PROPERTY_STATUS as S } from '../config/property.js';
+import { PROPERTY_STATUS as S, RENEWAL_WINDOW_DAYS } from '../config/property.js';
 import { applyAction } from './listingWorkflow.js';
 import { SYSTEM_ACTOR, recordAudit } from './audit.service.js';
+import { expiredMessage, expiringMessage, notify } from './notification.service.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Listing expiry (BRD open decision 9: listings stay live for 90 days).
 //
@@ -48,6 +51,7 @@ export async function expireListings({ now = new Date() } = {}) {
         target: property,
         metadata: { fromStatus: from, toStatus: to, reference: property.reference },
       });
+      await notify(property.listedBy, expiredMessage(property));
       expired += 1;
     } catch (err) {
       // Changed by someone else since we read it (VersionError), or no longer
@@ -61,7 +65,48 @@ export async function expireListings({ now = new Date() } = {}) {
 }
 
 /**
- * Runs expireListings() now and then every `intervalMinutes`, inside the API
+ * Warns owners whose live listings expire within RENEWAL_WINDOW_DAYS (the
+ * days in which they can renew), once per expiry date. Returns { reminded }.
+ *
+ * "Once" must hold even if two servers run this at the same moment. So each
+ * listing is first CLAIMED with one atomic update: "set expiryReminderFor to
+ * this date, but only if it isn't already". Only the run whose update actually
+ * changed the document (modifiedCount === 1) sends the reminder.
+ */
+export async function sendExpiryReminders({ now = new Date() } = {}) {
+  let reminded = 0;
+  const windowEnd = new Date(now.getTime() + RENEWAL_WINDOW_DAYS * DAY_MS);
+  const due = {
+    status: { $in: [S.APPROVED, S.PAUSED] },
+    pausedBy: { $ne: 'admin' },
+    expiresAt: { $gt: now, $lte: windowEnd },
+    // $expr compares two fields of the same document.
+    $expr: { $ne: ['$expiryReminderFor', '$expiresAt'] },
+  };
+
+  for await (const property of Property.find(due).cursor()) {
+    const claim = await Property.updateOne(
+      { _id: property._id, expiresAt: property.expiresAt, expiryReminderFor: { $ne: property.expiresAt } },
+      { $set: { expiryReminderFor: property.expiresAt } },
+    );
+    if (claim.modifiedCount !== 1) continue; // another run got there first
+
+    const daysLeft = Math.max(1, Math.ceil((property.expiresAt - now) / DAY_MS));
+    await notify(property.listedBy, expiringMessage(property, daysLeft));
+    reminded += 1;
+  }
+  return { reminded };
+}
+
+// Both halves of the scheduled job: expire what's overdue, warn what's close.
+export async function runExpiryJob({ now = new Date() } = {}) {
+  const { expired, skipped } = await expireListings({ now });
+  const { reminded } = await sendExpiryReminders({ now });
+  return { expired, skipped, reminded };
+}
+
+/**
+ * Runs runExpiryJob() (expire + remind) now and then every `intervalMinutes`, inside the API
  * process. Returns a function that stops it.
  *
  * Fine for one server. With several servers each would run it too, which is
@@ -75,8 +120,10 @@ export function startExpiryJob({ intervalMinutes, log = console.log }) {
     if (running) return; // a slow run must not overlap the next one
     running = true;
     try {
-      const { expired, skipped } = await expireListings();
-      if (expired || skipped) log(`Expiry job: ${expired} listing(s) expired, ${skipped} skipped.`);
+      const { expired, skipped, reminded } = await runExpiryJob();
+      if (expired || skipped || reminded) {
+        log(`Expiry job: ${expired} listing(s) expired, ${skipped} skipped, ${reminded} reminder(s) sent.`);
+      }
     } catch (err) {
       console.error(`Expiry job failed: ${err.message}`); // try again next time
     } finally {

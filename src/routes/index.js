@@ -6,6 +6,7 @@ import adminRoutes from './admin.routes.js';
 import propertyRoutes from './property.routes.js';
 import ownerRoutes from './owner.routes.js';
 import enquiryRoutes from './enquiry.routes.js';
+import notificationRoutes from './notification.routes.js';
 
 // Everything mounted here lives under /api/v1 (see app.js). A future breaking
 // change can ship as /api/v2 while old clients keep working.
@@ -21,6 +22,7 @@ router.use('/users', userRoutes);
 router.use('/properties', propertyRoutes);
 router.use('/enquiries', enquiryRoutes);
 router.use('/owner', ownerRoutes);
+router.use('/notifications', notificationRoutes);
 router.use('/admin', adminRoutes);
 
 export default router;

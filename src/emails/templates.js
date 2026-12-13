@@ -38,6 +38,28 @@ export function passwordResetEmail({ name, link, minutes }) {
   };
 }
 
+// Any in-app notification, as an email (services/notification.service.js).
+// `body` may contain line breaks; they become <br> in the HTML version.
+export function notificationEmail({ name, title, body, link, linkLabel = 'Open EstateHub', settingsLink }) {
+  return {
+    subject: title,
+    text: [
+      `Hello ${name},`,
+      '',
+      body,
+      '',
+      ...(link ? [`${linkLabel}: ${link}`, ''] : []),
+      `Don't want these emails? Turn them off in your profile: ${settingsLink}`,
+    ].join('\n'),
+    html: layout(`
+<p>Hello ${escapeHtml(name)},</p>
+<p style="font-size:17px;font-weight:bold;margin:0 0 12px">${escapeHtml(title)}</p>
+<p>${escapeHtml(body).replace(/\n/g, '<br>')}</p>
+${link ? `<p style="margin:24px 0"><a href="${escapeHtml(link)}" style="background:#142b4a;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">${escapeHtml(linkLabel)}</a></p>` : ''}
+<p style="font-size:12px;color:#667085">Don't want these emails? <a href="${escapeHtml(settingsLink)}">Turn them off in your profile</a>. You'll still see notifications on the website.</p>`),
+  };
+}
+
 // Sent after a successful reset, so the real owner finds out if it wasn't them.
 export function passwordChangedEmail({ name, loginLink }) {
   return {

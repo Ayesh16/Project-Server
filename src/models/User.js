@@ -31,6 +31,9 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: Object.values(USER_STATUS), default: USER_STATUS.ACTIVE, index: true },
     consents: { type: [consentSchema], default: [] },
     lastLoginAt: Date,
+    // Email me about my listings and enquiries? In-app notifications are always
+    // kept; account emails (password reset) are always sent.
+    emailNotifications: { type: Boolean, default: true },
     // Every login token carries the sessionVersion it was issued with, and
     // middleware/auth.js refuses tokens with an older number. A password reset
     // adds 1, which logs out every device at once, including an attacker's.
