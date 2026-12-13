@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PUBLIC_ROLES } from '../config/roles.js';
+import { CLOSURE_REASONS } from '../config/account.js';
 
 // Zod schemas describe the exact shape a request must have. z.object() strips
 // any field not listed, so a client cannot sneak in e.g. { role: 'super_admin' }
@@ -48,6 +49,15 @@ export const forgotPasswordSchema = z.object({ email });
 export const resetPasswordSchema = z.object({
   token: z.string().trim().min(1, 'The reset link is incomplete').max(200),
   password,
+});
+
+// POST /users/me/close. The password proves it is really the account holder,
+// not someone using a computer they left logged in. `confirm` makes the API
+// refuse a request that didn't come from a deliberate "yes, close it".
+export const closeAccountSchema = z.object({
+  password: z.string().min(1, 'Enter your password to confirm').max(200),
+  reason: z.enum(CLOSURE_REASONS).optional(),
+  confirm: z.literal(true, { error: 'Tick the box to confirm you understand this cannot be undone' }),
 });
 
 // Only these fields may be changed through PATCH /users/me. Email changes need a

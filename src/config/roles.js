@@ -21,6 +21,9 @@ export const STAFF_ROLES = [ROLES.MODERATOR, ROLES.SUPPORT, ROLES.OPS_ADMIN, ROL
 
 export const PERMISSIONS = Object.freeze({
   PROFILE_MANAGE_OWN: 'profile:manage_own',
+  // Close my own account (FR-036). Customers only: staff accounts are closed by
+  // a super admin, so nobody can lock the team out of an area by leaving.
+  ACCOUNT_CLOSE_OWN: 'account:close_own',
   FAVOURITE_MANAGE: 'favourite:manage',
   ENQUIRY_CREATE: 'enquiry:create',
   ENQUIRY_VIEW_OWN: 'enquiry:view_own',
@@ -41,9 +44,11 @@ export const PERMISSIONS = Object.freeze({
 });
 
 const P = PERMISSIONS;
-const BUYER_PERMS = [P.PROFILE_MANAGE_OWN, P.FAVOURITE_MANAGE, P.ENQUIRY_CREATE, P.ENQUIRY_VIEW_OWN, P.REPORT_CREATE];
+const BUYER_PERMS = [
+  P.PROFILE_MANAGE_OWN, P.ACCOUNT_CLOSE_OWN, P.FAVOURITE_MANAGE, P.ENQUIRY_CREATE, P.ENQUIRY_VIEW_OWN, P.REPORT_CREATE,
+];
 const LISTER_PERMS = [
-  P.PROFILE_MANAGE_OWN, P.PROPERTY_CREATE, P.PROPERTY_MANAGE_OWN, P.ENQUIRY_MANAGE_RECEIVED, P.REPORT_CREATE,
+  P.PROFILE_MANAGE_OWN, P.ACCOUNT_CLOSE_OWN, P.PROPERTY_CREATE, P.PROPERTY_MANAGE_OWN, P.ENQUIRY_MANAGE_RECEIVED, P.REPORT_CREATE,
 ];
 
 const ROLE_PERMISSIONS = {
@@ -55,7 +60,8 @@ const ROLE_PERMISSIONS = {
   [ROLES.OPS_ADMIN]: [
     P.PROFILE_MANAGE_OWN, P.ADMIN_PORTAL, P.USER_VIEW, P.USER_MANAGE, P.CATALOG_MANAGE, P.PACKAGE_MANAGE, P.AUDIT_VIEW,
   ],
-  [ROLES.SUPER_ADMIN]: Object.values(P),
+  // Everything except closing their own account (see ACCOUNT_CLOSE_OWN).
+  [ROLES.SUPER_ADMIN]: Object.values(P).filter((p) => p !== P.ACCOUNT_CLOSE_OWN),
 };
 
 export function hasPermission(role, permission) {

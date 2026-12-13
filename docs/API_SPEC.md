@@ -87,6 +87,33 @@ Logged in. **200** `{ user }`.
 Permission `profile:manage_own`. Body: any of `{ name, phone, emailNotifications }`; `phone: null` removes it; `emailNotifications: false` stops notification emails (in-app notifications and account emails such as password reset continue).
 Email, role and status cannot be changed here. **200** `{ user }`.
 
+### `GET /users/me/closure`
+Permission `account:close_own` (buyer, owner, agent; never staff). What closing would affect, shown before the person confirms.
+**200** `{ summary: { listings, drafts, openEnquiriesSent, openEnquiriesReceived, favourites } }`. `listings` counts unfinished listings that would be withdrawn (submitted, under review, changes requested, live, paused, expired).
+
+### `POST /users/me/close`
+Permission `account:close_own`. Closes the account (FR-036). It can't be undone. Limited to 5 tries per 15 minutes per account.
+
+| Field | Rules |
+|---|---|
+| `password` | required; the account's current password |
+| `confirm` | must be `true` |
+| `reason` | optional: `found_property`, `sold_property`, `not_useful`, `too_many_messages`, `privacy`, `other` |
+
+What happens:
+- The account is closed at once. Every session ends, the auth cookie is cleared, and the name becomes "Closed account". The email becomes a placeholder, so the person can sign up again with it. Phone, password and last login are erased.
+- A goodbye email goes to the real address. It is the last email to that address.
+- Favourites and notifications are deleted.
+- **Enquiries the person sent:** open ones are closed. The message is replaced with a removal note, and the contact snapshot keeps only the name "Closed account".
+- **Enquiries the person received:** open ones are closed.
+- **Listings:**
+  - Drafts are deleted.
+  - Unfinished listings become `withdrawn`, a final status that is audit-logged as `property.withdraw`.
+  - Every listing loses its photos and private address.
+- Kept: consent records, the audit log (`user.close`, with the reason code only), and reports the person sent or that are about them.
+
+If the clean-up after closing is interrupted, the hourly housekeeping job finishes it. **200** `{ message }`. **400** `WRONG_PASSWORD` (field `password`), or a validation error. **403** for staff accounts. **409** `ALREADY_CLOSED` if a second request arrives during closing.
+
 ## Admin
 
 Every `/admin` route needs permission `admin:portal` (all staff roles) plus the permission listed.
@@ -132,7 +159,7 @@ Permission `audit:view` (ops_admin, super_admin). Newest first. Query `targetTyp
   "action": "property.reject", "targetType": "Property", "targetId": "...", "reason": "...",
   "metadata": { "fromStatus": "submitted", "toStatus": "rejected", "reference": "EH000012" }, "createdAt": "..." }
 ```
-Entries made automatically (the listing expiry job) have `actor: null` and `actorRole: "system"`.
+Entries made automatically (the listing expiry job) have `actor: null` and `actorRole: "system"`. For entries made by someone who has since closed their account, `actor.name` is "Closed account".
 
 ### `GET /admin/moderation`
 Permission `moderation:review`. Listings in `submitted` / `under_review`, oldest submission first.
@@ -314,7 +341,7 @@ Permission `report:create` (buyers, owners, agents). Body: **either** `propertyI
 
 `details` is optional (up to 1000 characters) except for `other`, which needs at least 10. A report about a buyer keeps a copy of their enquiry message as evidence.
 At most one **open** report per person per listing or user (**409** `DUPLICATE_REPORT`, which names the earlier report), and 10 reports per 24 hours (**429** `REPORT_LIMIT`).
-**201** `{ report: { id, reference, targetType, propertyReference, enquiryReference, reason, details, status, createdAt } }`, reference like `RP000001`. **400** `OWN_LISTING` for your own listing.
+**201** `{ report: { id, reference, targetType, propertyReference, enquiryReference, reason, details, status, createdAt } }`, reference like `RP000001`. **400** `OWN_LISTING` for your own listing. **409** `ACCOUNT_CLOSED` if the buyer has closed their account.
 
 ## Notifications
 

@@ -21,7 +21,9 @@ export async function notify(userOrId, { type, title, body, link, linkLabel }) {
   try {
     const user =
       userOrId instanceof User ? userOrId : await User.findById(userOrId).select('name email status emailNotifications');
-    if (!user) return;
+    // A closed account gets nothing, not even an in-app notification: nobody
+    // can read it, and keeping new messages would undo the account's erasure.
+    if (!user || user.status === USER_STATUS.CLOSED) return;
 
     await Notification.create({ user: user._id, type, title, body, link });
 

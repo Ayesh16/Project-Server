@@ -14,6 +14,7 @@ import AppError from '../utils/AppError.js';
 //                        ├──── request_changes ───────┼──▶ changes_requested ──submit──▶ submitted
 //                        └──────── reject ────────────┴──▶ rejected (final)
 //   approved / paused / expired ──mark_sold──▶ sold          any ──remove (admin)──▶ removed
+//   any unfinished listing ──lister closes their account──▶ withdrawn (see accountClosure.service.js)
 //   approved / paused ──expire (system, after expiresAt)──▶ expired ──renew──▶ approved
 //   editing an approved/paused listing ──▶ submitted (re-review, FR-048)
 //
@@ -42,7 +43,7 @@ const ACTIONS = {
   reject: { from: [S.SUBMITTED, S.UNDER_REVIEW], to: S.REJECTED, label: 'reject' },
   request_changes: { from: [S.SUBMITTED, S.UNDER_REVIEW], to: S.CHANGES_REQUESTED, label: 'request changes to' },
   admin_pause: { from: [S.APPROVED], to: S.PAUSED, label: 'pause' },
-  remove: { from: Object.values(S).filter((s) => s !== S.REMOVED), to: S.REMOVED, label: 'remove' },
+  remove: { from: Object.values(S).filter((s) => s !== S.REMOVED && s !== S.WITHDRAWN), to: S.REMOVED, label: 'remove' },
 };
 
 export const OWNER_ACTIONS = ['submit', 'pause', 'resume', 'mark_sold', 'renew'];

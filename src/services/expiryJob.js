@@ -3,6 +3,7 @@ import { PROPERTY_STATUS as S, RENEWAL_WINDOW_DAYS } from '../config/property.js
 import { applyAction } from './listingWorkflow.js';
 import { SYSTEM_ACTOR, recordAudit } from './audit.service.js';
 import { expiredMessage, expiringMessage, notify } from './notification.service.js';
+import { finishPendingClosures } from './accountClosure.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -124,6 +125,9 @@ export function startExpiryJob({ intervalMinutes, log = console.log }) {
       if (expired || skipped || reminded) {
         log(`Expiry job: ${expired} listing(s) expired, ${skipped} skipped, ${reminded} reminder(s) sent.`);
       }
+      // Same timer, other housekeeping: finish any account closure whose clean-up was interrupted.
+      const { finished } = await finishPendingClosures();
+      if (finished) log(`Housekeeping: finished erasing ${finished} closed account(s).`);
     } catch (err) {
       console.error(`Expiry job failed: ${err.message}`); // try again next time
     } finally {

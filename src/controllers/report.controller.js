@@ -1,7 +1,7 @@
 import Report from '../models/Report.js';
 import Property from '../models/Property.js';
 import Enquiry from '../models/Enquiry.js';
-import User from '../models/User.js';
+import User, { USER_STATUS } from '../models/User.js';
 import { REPORT_RULES, REPORT_STATUS, REPORT_TARGET } from '../config/report.js';
 import { recordAudit } from '../services/audit.service.js';
 import { notify, reportResolvedMessage } from '../services/notification.service.js';
@@ -58,6 +58,11 @@ export async function createReport(req, res) {
     // or learn anything about other people's enquiries (it's simply "not found").
     const enquiry = await Enquiry.findOne({ _id: enquiryId, recipient: reporter._id });
     if (!enquiry) throw new AppError(404, 'NOT_FOUND', 'Enquiry not found.');
+    // A closed account can't send anything more, and its messages are erased,
+    // so there is nothing left for a moderator to act on.
+    if (await User.exists({ _id: enquiry.buyer, status: USER_STATUS.CLOSED })) {
+      throw new AppError(409, 'ACCOUNT_CLOSED', 'This buyer has closed their EstateHub account, so there is nothing more to report.');
+    }
     fields = {
       targetType: REPORT_TARGET.USER,
       targetId: enquiry.buyer,

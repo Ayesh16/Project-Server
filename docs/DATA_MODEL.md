@@ -18,8 +18,23 @@ MongoDB collections defined with Mongoose in [`src/models`](../src/models). All 
 | `sessionVersion` | number | default 0; copied into each login token (`ver`). A password reset adds 1, so all older tokens stop working. Never returned. |
 | `passwordChangedAt` | date | set by a password reset |
 | `passwordReset` | `{ tokenHash, expiresAt, requestedAt }` | pending "forgot password" link: SHA-256 of the emailed token, valid 30 min, one at a time; removed when used. Never returned (`select: false`). |
+| `closure` | `{ closedAt, reason, dataErasedAt }` | set when the person closes the account; `reason` is a code from `src/config/account.js`; `dataErasedAt` is set once related records are cleaned up |
 
-Indexes: `email` (unique), `role`, `status`, `passwordReset.tokenHash` (sparse).
+Indexes: `email` (unique), `role`, `status`, `passwordReset.tokenHash` (sparse), `{closure.dataErasedAt, closure.closedAt}` (sparse, finds interrupted closures).
+
+### Closing an account (FR-036, DPDP Act)
+
+| Data | What happens |
+|---|---|
+| User | Kept as an anonymous shell with the same `_id`, so old records still point at something. `name` = "Closed account"; `email` = `closed-<id>@closed.invalid`, which frees the address for a new sign-up; `phone`, `lastLoginAt`, `passwordReset` removed; `passwordHash` replaced with a hash of random bytes; `sessionVersion` + 1. **Consents kept.** |
+| Favourites, notifications | Deleted |
+| Enquiries they sent | Open ones closed; `message` replaced with a removal note; `contact` keeps only the name "Closed account" |
+| Enquiries they received | Open ones closed (buyers' own details untouched) |
+| Listings | Drafts deleted. Unfinished ones `withdrawn`. Every listing loses its photos (files deleted) and `location.addressLine` |
+| Reports | Kept, so moderators can finish them and safety evidence survives |
+| Audit log | Kept and never edited; the `user.close` entry stores only the reason code |
+
+How long the kept records stay is BRD open question 8 (still undecided). The steps are in [`src/services/accountClosure.service.js`](../src/services/accountClosure.service.js). Every step is safe to repeat, so the hourly housekeeping job can finish an interrupted closure.
 
 ## Property — `properties`
 
@@ -71,6 +86,7 @@ draft ──submit──▶ submitted ──start_review──▶ under_review
 approved / paused / expired ──mark_sold──▶ sold          any ──remove (moderator)──▶ removed
 approved / paused (by owner) ──expire (job, after expiresAt)──▶ expired ──renew──▶ approved
 editing an approved / paused listing ──▶ submitted (re-review)
+any unfinished listing ──lister closes their account──▶ withdrawn (final)
 ```
 
 Renewing (owner, from 7 days before `expiresAt`) adds 90 days to the current expiry date, or to today if it has passed. Listings paused by a moderator are not expired by the job and cannot be renewed by the owner.
@@ -105,7 +121,7 @@ Indexes: `{recipient, status, createdAt}` (owner inbox), `{buyer, createdAt}` (h
 
 ## AuditLog — `auditlogs`
 
-Insert-only record of staff actions. `createdAt` only.
+Insert-only record of staff actions, plus the few customer actions that need a record: `user.close`, and `property.withdraw` when a lister closes their account. `createdAt` only.
 
 | Field | Type | Notes |
 |---|---|---|

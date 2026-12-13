@@ -48,6 +48,15 @@ const userSchema = new mongoose.Schema(
       ),
       select: false,
     },
+    // Set when the person closes their account (FR-036). `reason` is one of
+    // CLOSURE_REASONS or empty. `dataErasedAt` is set once every related record
+    // has been cleaned up; until then the housekeeping job keeps trying.
+    closure: {
+      type: new mongoose.Schema(
+        { closedAt: { type: Date, required: true }, reason: String, dataErasedAt: Date },
+        { _id: false },
+      ),
+    },
   },
   {
     timestamps: true, // adds createdAt / updatedAt automatically
@@ -78,6 +87,8 @@ userSchema.methods.checkPassword = function checkPassword(plain) {
 
 // Finds the user holding a reset token. Sparse: most users have no reset pending.
 userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true });
+// Finds closures whose clean-up was interrupted. Sparse: almost nobody has one.
+userSchema.index({ 'closure.dataErasedAt': 1, 'closure.closedAt': 1 }, { sparse: true });
 
 const User = mongoose.model('User', userSchema);
 export default User;

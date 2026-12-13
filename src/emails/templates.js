@@ -60,6 +60,34 @@ ${link ? `<p style="margin:24px 0"><a href="${escapeHtml(link)}" style="backgrou
   };
 }
 
+// The last email EstateHub sends to this address: the confirmation that the
+// account is closed, and what that means. If someone else closed it (using a
+// computer left logged in), this is how the real owner finds out.
+export function accountClosedEmail({ name, signUpLink }) {
+  return {
+    subject: 'Your EstateHub account is closed',
+    text: [
+      `Hello ${name},`,
+      '',
+      'Your EstateHub account has been closed, as you asked. You have been logged out everywhere.',
+      '',
+      'We have erased your name, email address, phone number and password, your saved properties and notifications,',
+      'and the messages you sent to owners and agents. Your listings are no longer shown and their photos are deleted.',
+      'A few records that the law or open complaints require us to keep remain, without your name or contact details.',
+      '',
+      `This was the last email to this address. You are welcome back any time: ${signUpLink}`,
+      '',
+      'If you did not close your account, contact EstateHub support straight away.',
+    ].join('\n'),
+    html: layout(`
+<p>Hello ${escapeHtml(name)},</p>
+<p>Your EstateHub account has been closed, as you asked. You have been logged out everywhere.</p>
+<p>We have erased your name, email address, phone number and password, your saved properties and notifications, and the messages you sent to owners and agents. Your listings are no longer shown and their photos are deleted. A few records that the law or open complaints require us to keep remain, without your name or contact details.</p>
+<p>This was the last email to this address. You are welcome back any time: <a href="${escapeHtml(signUpLink)}">create a new account</a>.</p>
+<p><strong>If you did not close your account</strong>, contact EstateHub support straight away.</p>`),
+  };
+}
+
 // Sent after a successful reset, so the real owner finds out if it wasn't them.
 export function passwordChangedEmail({ name, loginLink }) {
   return {

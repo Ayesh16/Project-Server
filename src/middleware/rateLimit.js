@@ -27,6 +27,18 @@ export const forgotPasswordLimiter = rateLimit({
   handler: tooMany('Too many reset requests. Please try again in a few minutes.'),
 });
 
+// Closing an account asks for the password, so it could be used to guess one
+// on a computer someone left logged in: 5 tries per 15 minutes per account.
+export const closeAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => req.user.id,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  handler: tooMany('Too many attempts. Please try again in a few minutes.'),
+});
+
 // Short-term burst limit on sending enquiries: 5 per 10 minutes per ACCOUNT.
 // It runs after authenticate, so it can count by user id instead of IP address:
 // many people can share one IP (an office, a mobile network), and one spammer

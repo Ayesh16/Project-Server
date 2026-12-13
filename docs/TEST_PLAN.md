@@ -86,6 +86,7 @@ Because of these, the owner's notification bell shows **2** on first login, and 
 | Listing expiry and renewal | `expiry.test.js`, `notifications.test.js` | O-07, O-08 | — |
 | Notifications (FR-065, FR-072) | `notifications.test.js` | N-01 to N-04 | SMS/WhatsApp not built |
 | Reports and complaints (BR-14, FR-066) | `reports.test.js` | RP-01 to RP-08 | Evidence uploads not built (text details only) |
+| Account closure (FR-036) | `accountClosure.test.js` | AC-01 to AC-06 | How long kept records stay is BRD open question 8 |
 | Package entitlement and promotion expiry | — | — | **Not built yet** (FR-080 to FR-085) |
 | Admin audit logs | `admin.test.js`, `expiry.test.js`, `property.test.js` | A-05 | — |
 | Responsive layouts and accessibility | — | R-01 to R-05 | Manual only; no automated accessibility scan yet |
@@ -96,7 +97,6 @@ Because of these, the owner's notification bell shows **2** on first login, and 
 
 - FR-004 / FR-082 to FR-085: packages, featured listings, payments.
 - FR-027: similar listings.
-- FR-036: account closure requested by the user. Admins can see closed accounts, but users can't close their own yet.
 - FR-051: listing view counts.
 - FR-067: managing categories, locations and package settings.
 
@@ -161,6 +161,16 @@ The test names in each file describe the rules they check. The most important on
   - moderators see no email or phone for reported users
   - resolving closes every open report on the target, is audit-logged, and tells each reporter without the internal note
   - two moderators resolving at once: each report is announced only once
+- **Account closure:**
+  - needs the password and `confirm: true`; staff (including super admins) can't close their own account
+  - every session ends and the old password no longer works
+  - name, email, phone and password erased; consent records kept
+  - favourites and notifications deleted; sent enquiries closed and anonymised; received ones closed
+  - listings withdrawn, drafts deleted, photo files and the private address removed, each withdrawal audit-logged
+  - the same email can sign up again
+  - two close requests at once close it once
+  - a closed account gets no notifications and can't be reported
+  - an interrupted clean-up is finished by the housekeeping job, once, after 5 minutes
 - **Admin:**
   - stats show only the sections a role may see
   - staff accounts and the admin's own account are protected
@@ -238,6 +248,19 @@ Run these on fresh data: restart `dev:memory` first. Record each case as Pass or
 | RP-07 | Open the report about Priya → Dismiss with a note | The case shows her enquiry message as evidence, her status and no email address. The owner is told nothing broke the rules. |
 | RP-08 | As ops@example.com, open /reports in the admin app | No Reports menu link; the page says there's no access |
 
+### Account closure
+
+Closing can't be undone, so restart `npm run dev:memory` to get the sample accounts back afterwards.
+
+| ID | Steps | Expected result |
+|---|---|---|
+| AC-01 | As Priya, send the agent an enquiry; then Account → Profile → "Close my account…" | The form lists what will happen, including "1 open enquiry you sent will be closed…"; the reasons offered suit a buyer ("I found a property") |
+| AC-02 | Press "Close my account" with nothing filled in; then with a wrong password and the box ticked | "Enter your password to confirm" and "Tick the box…"; then "That password is not correct." |
+| AC-03 | Enter password123 → Close my account | The "Your account is closed" page; the header shows Log in / Sign up; logging in as Priya gives "Incorrect email or password"; the API console shows the email "Your EstateHub account is closed" |
+| AC-04 | As the agent, Portal → Enquiries | Priya's enquiry is Closed, from "Closed account", with the message removed, no email link and no "Report this buyer" |
+| AC-05 | As the owner, Portal → Profile → close the account | "5 listings will be withdrawn…"; afterwards none of the owner's listings appear in search |
+| AC-06 | Admin app: as the moderator open one of the owner's listings; as ops@example.com open Audit log and Users | Status Withdrawn, no photos, no address line, no decision buttons, History "Closed account (Owner) withdrew… The lister closed their account."; the audit log shows "closed their account"; Users lists two Closed accounts with `closed-…@closed.invalid` emails |
+
 ---
 
 ## 6. Responsive layout and accessibility (manual)
@@ -303,5 +326,6 @@ For each failure, record:
 
 | Date | Server API | Customer web | Admin | Manual |
 |---|---|---|---|---|
+| 2026-12-13 (account closure) | 184 / 184 pass (11 files) | 29 / 29 pass, build OK | 25 / 25 pass, build OK | Scripted browser run of AC-01 to AC-06 passed, with no page errors; phone width has no sideways scrolling. |
 | 2026-12-13 (reports) | 173 / 173 pass (10 files) | 29 / 29 pass, build OK | 25 / 25 pass, build OK | Scripted browser run of RP-01 to RP-07 passed, with no page errors; phone width has no sideways scrolling. |
 | 2026-12-13 | 155 / 155 pass (9 files) | 29 / 29 pass, build OK | 25 / 25 pass (2 files) | Scripted browser runs for password reset and notifications passed. The full manual pass in section 5 has not been run yet. |

@@ -45,7 +45,7 @@ API runs on http://localhost:4000. Check it with `GET /api/v1/health`, which rep
 | `npm start` | Start for production |
 | `npm test` | Run the API tests (uses a throwaway in-memory MongoDB, no install needed) |
 | `npm run create-admin -- --email a@b.com --name "Admin" --password "<12+ chars>"` | Create the first staff account (`--role` defaults to `super_admin`) |
-| `npm run expire-listings` | Expire listings whose 90 days have ended, then exit (`scripts/expire-listings.js`) |
+| `npm run expire-listings` | Expire listings whose 90 days have ended, finish interrupted account closures, then exit (`scripts/expire-listings.js`) |
 
 **Listing expiry.** Listings stay live for 90 days. The API marks overdue ones `expired`
 by itself every hour (`EXPIRY_JOB_INTERVAL_MINUTES`, default 60). When running several API
@@ -61,6 +61,15 @@ sent for moderation decisions, new enquiries, listing expiry, and resolved repor
 buyer behind an enquiry (`POST /reports`). Moderators see them grouped by listing or user in the
 admin app and resolve them with an internal note; each reporter is told the outcome. `dev:memory`
 seeds three open reports.
+
+**Closing an account.** Buyers, owners and agents can close their own account (`POST /users/me/close`,
+password required). It takes effect at once:
+- The person's details are erased.
+- Their listings are withdrawn, and the photos are deleted.
+- Their enquiries are closed and anonymised.
+
+What is kept, and why, is listed in [docs/DATA_MODEL.md](docs/DATA_MODEL.md#closing-an-account-fr-036-dpdp-act).
+The hourly job (and `npm run expire-listings`) finishes any closure that was interrupted.
 
 **Email.** Password-reset emails go through `src/services/email.service.js`. In development,
 with no `SMTP_HOST` set, it uses [Ethereal](https://ethereal.email), a free fake mail service:

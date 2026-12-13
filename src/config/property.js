@@ -44,7 +44,8 @@ export const LISTING_VALIDITY_DAYS = 90;
 // date, so renewing early never loses the days that were left.
 export const RENEWAL_WINDOW_DAYS = 7;
 
-// FR-047 statuses, plus `removed` for admin takedowns.
+// FR-047 statuses, plus `removed` for admin takedowns and `withdrawn` for the
+// listings of a lister who closed their account (both final).
 export const PROPERTY_STATUS = Object.freeze({
   DRAFT: 'draft',
   SUBMITTED: 'submitted',
@@ -56,4 +57,5 @@ export const PROPERTY_STATUS = Object.freeze({
   EXPIRED: 'expired',
   SOLD: 'sold',
   REMOVED: 'removed',
+  WITHDRAWN: 'withdrawn',
 });

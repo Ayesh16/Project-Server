@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { getMe, updateMe } from '../controllers/user.controller.js';
+import { closeMyAccount, getClosureSummary, getMe, updateMe } from '../controllers/user.controller.js';
 import { listFavouriteIds, listFavourites } from '../controllers/favourite.controller.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { updateMeSchema } from '../validators/auth.validators.js';
+import { closeAccountLimiter } from '../middleware/rateLimit.js';
+import { closeAccountSchema, updateMeSchema } from '../validators/auth.validators.js';
 import { favouritesQuery } from '../validators/favourite.validators.js';
 import { PERMISSIONS } from '../config/roles.js';
 
@@ -14,6 +15,10 @@ router.use(authenticate);
 
 router.get('/me', getMe);
 router.patch('/me', requirePermission(PERMISSIONS.PROFILE_MANAGE_OWN), validate({ body: updateMeSchema }), updateMe);
+
+const canClose = requirePermission(PERMISSIONS.ACCOUNT_CLOSE_OWN);
+router.get('/me/closure', canClose, getClosureSummary);
+router.post('/me/close', canClose, closeAccountLimiter, validate({ body: closeAccountSchema }), closeMyAccount);
 
 const canFavourite = requirePermission(PERMISSIONS.FAVOURITE_MANAGE);
 router.get('/me/favourites', canFavourite, validate({ query: favouritesQuery }), listFavourites);
