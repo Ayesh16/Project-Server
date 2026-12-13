@@ -14,8 +14,11 @@ MongoDB collections defined with Mongoose in [`src/models`](../src/models). All 
 | `status` | enum | `active`, `suspended`, `closed` |
 | `consents[]` | `{ type, version, accepted, at }` | `type`: `terms`, `privacy`, `marketing` |
 | `lastLoginAt` | date | |
+| `sessionVersion` | number | default 0; copied into each login token (`ver`). A password reset adds 1, so all older tokens stop working. Never returned. |
+| `passwordChangedAt` | date | set by a password reset |
+| `passwordReset` | `{ tokenHash, expiresAt, requestedAt }` | pending "forgot password" link: SHA-256 of the emailed token, valid 30 min, one at a time; removed when used. Never returned (`select: false`). |
 
-Indexes: `email` (unique), `role`, `status`.
+Indexes: `email` (unique), `role`, `status`, `passwordReset.tokenHash` (sparse).
 
 ## Property — `properties`
 

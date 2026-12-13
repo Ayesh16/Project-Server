@@ -1,6 +1,6 @@
 import User, { USER_STATUS } from '../models/User.js';
 import { hasPermission } from '../config/roles.js';
-import { AUTH_COOKIE, verifyToken } from '../services/token.service.js';
+import { AUTH_COOKIE, isStaleSession, verifyToken } from '../services/token.service.js';
 import AppError from '../utils/AppError.js';
 
 function readToken(req) {
@@ -26,7 +26,7 @@ export async function authenticate(req, res, next) {
   }
 
   const user = await User.findById(payload.sub);
-  if (!user || user.status !== USER_STATUS.ACTIVE) {
+  if (!user || user.status !== USER_STATUS.ACTIVE || isStaleSession(payload, user)) {
     throw new AppError(401, 'INVALID_TOKEN', 'Your session is no longer valid. Please log in again.');
   }
 
@@ -40,8 +40,9 @@ export async function optionalAuthenticate(req, res, next) {
   const token = readToken(req);
   if (token) {
     try {
-      const user = await User.findById(verifyToken(token).sub);
-      if (user?.status === USER_STATUS.ACTIVE) req.user = user;
+      const payload = verifyToken(token);
+      const user = await User.findById(payload.sub);
+      if (user?.status === USER_STATUS.ACTIVE && !isStaleSession(payload, user)) req.user = user;
     } catch {
       // Invalid or expired token: carry on as an anonymous visitor.
     }

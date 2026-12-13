@@ -41,6 +41,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(200),
 });
 
+export const forgotPasswordSchema = z.object({ email });
+
+// The token is checked against the database, not its format: a mangled link
+// gets the same "invalid or expired" answer as an old one.
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, 'The reset link is incomplete').max(200),
+  password,
+});
+
 // Only these fields may be changed through PATCH /users/me. Email changes need a
 // verification flow and role/status changes are admin actions, so they are excluded.
 export const updateMeSchema = z

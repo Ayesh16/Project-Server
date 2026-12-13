@@ -31,6 +31,20 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: Object.values(USER_STATUS), default: USER_STATUS.ACTIVE, index: true },
     consents: { type: [consentSchema], default: [] },
     lastLoginAt: Date,
+    // Every login token carries the sessionVersion it was issued with, and
+    // middleware/auth.js refuses tokens with an older number. A password reset
+    // adds 1, which logs out every device at once, including an attacker's.
+    sessionVersion: { type: Number, default: 0 },
+    passwordChangedAt: Date, // for the record (and support questions)
+    // The pending "forgot password" link, if any. Only a SHA-256 hash of the
+    // token is stored: someone who reads the database still cannot reset passwords.
+    passwordReset: {
+      type: new mongoose.Schema(
+        { tokenHash: { type: String, required: true }, expiresAt: { type: Date, required: true }, requestedAt: Date },
+        { _id: false },
+      ),
+      select: false,
+    },
   },
   {
     timestamps: true, // adds createdAt / updatedAt automatically
@@ -41,19 +55,26 @@ const userSchema = new mongoose.Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
+        delete ret.passwordReset;
+        delete ret.sessionVersion;
         return ret;
       },
     },
   },
 );
 
+userSchema.statics.hashPassword = (plain) => bcrypt.hash(plain, BCRYPT_COST);
+
 userSchema.methods.setPassword = async function setPassword(plain) {
-  this.passwordHash = await bcrypt.hash(plain, BCRYPT_COST);
+  this.passwordHash = await User.hashPassword(plain);
 };
 
 userSchema.methods.checkPassword = function checkPassword(plain) {
   return bcrypt.compare(plain, this.passwordHash);
 };
+
+// Finds the user holding a reset token. Sparse: most users have no reset pending.
+userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true });
 
 const User = mongoose.model('User', userSchema);
 export default User;

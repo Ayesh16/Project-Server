@@ -7,11 +7,22 @@ export const AUTH_COOKIE = 'eh_token';
 // only someone with JWT_SECRET can create one that passes verification.
 // So we put only an id and role in it, never personal data.
 export function signToken(user) {
-  return jwt.sign({ sub: user.id, role: user.role }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+  return jwt.sign({ sub: user.id, role: user.role, ver: user.sessionVersion ?? 0 }, env.jwtSecret, {
+    expiresIn: env.jwtExpiresIn,
+  });
 }
 
 export function verifyToken(token) {
   return jwt.verify(token, env.jwtSecret); // throws if tampered with or expired
+}
+
+// A JWT can't be "taken back": it stays valid until it expires. To end old
+// sessions after a password reset, each token records the user's sessionVersion
+// (`ver`) when it was issued; raising user.sessionVersion makes all of them stale.
+// (Comparing the token's issue time with passwordChangedAt also works, but
+// `iat` is in whole seconds, so a token from the same second would slip through.)
+export function isStaleSession(payload, user) {
+  return (payload.ver ?? 0) !== (user.sessionVersion ?? 0);
 }
 
 // The token travels in an httpOnly cookie: browser JavaScript cannot read it,

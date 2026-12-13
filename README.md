@@ -52,6 +52,13 @@ by itself every hour (`EXPIRY_JOB_INTERVAL_MINUTES`, default 60). When running s
 servers, set it to `0` and have the hosting platform's scheduler run `npm run expire-listings`
 instead. Running it twice, or on two servers at once, is harmless.
 
+**Email.** Password-reset emails go through `src/services/email.service.js`. In development,
+with no `SMTP_HOST` set, it uses [Ethereal](https://ethereal.email), a free fake mail service:
+nothing is delivered, and the API console prints a link to view each email (if Ethereal can't be
+reached, the email text is printed instead). In production set `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, `SMTP_PASS` and `EMAIL_FROM` from your email provider (e.g. Brevo); the API refuses
+to start in production without them. Tests never send email (they read an in-memory outbox).
+
 `JWT_SECRET` must be at least 32 random characters. Generate one with:
 `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 

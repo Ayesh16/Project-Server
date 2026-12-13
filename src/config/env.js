@@ -21,6 +21,14 @@ const env = {
   // How often the API expires listings past their date. 0 turns it off (for
   // when the hosting platform runs `npm run expire-listings` on a schedule).
   expiryJobIntervalMinutes: Number(process.env.EXPIRY_JOB_INTERVAL_MINUTES ?? 60),
+  // Outgoing email. With no SMTP_HOST, development uses Ethereal (fake inbox).
+  smtp: {
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT) || 587,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+  emailFrom: process.env.EMAIL_FROM || 'EstateHub <no-reply@estatehub.local>',
 };
 
 // Public base URL of this API, used to build image URLs.
@@ -33,5 +41,12 @@ env.isTest = env.nodeEnv === 'test';
 if (!env.jwtSecret || env.jwtSecret.length < 32) {
   throw new Error('JWT_SECRET must be set to a random string of at least 32 characters (see .env.example).');
 }
+
+// Password-reset links point at the customer website, and in production the
+// emails must really be delivered.
+if (env.isProduction && (!env.smtp.host || !env.customerWebUrl)) {
+  throw new Error('In production, SMTP_HOST (and SMTP_USER/SMTP_PASS) and CUSTOMER_WEB_URL must be set (see .env.example).');
+}
+env.customerWebUrl = (env.customerWebUrl || 'http://localhost:5173').replace(/\/$/, '');
 
 export default env;

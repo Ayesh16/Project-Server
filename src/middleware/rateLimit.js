@@ -15,6 +15,18 @@ export const authLimiter = rateLimit({
   handler: tooMany('Too many attempts. Please try again in a few minutes.'),
 });
 
+// "Forgot password" sends an email, so it gets its own, tighter limit: 5 per
+// 15 minutes per IP. (Each account is also limited to one email a minute; see
+// RESET_REQUEST_COOLDOWN_SECONDS.)
+export const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  handler: tooMany('Too many reset requests. Please try again in a few minutes.'),
+});
+
 // Short-term burst limit on sending enquiries: 5 per 10 minutes per ACCOUNT.
 // It runs after authenticate, so it can count by user id instead of IP address:
 // many people can share one IP (an office, a mobile network), and one spammer

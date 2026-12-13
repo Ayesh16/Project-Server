@@ -64,6 +64,17 @@ Public, rate-limited. Body `{ email, password }`.
 ### `POST /auth/logout`
 Clears the cookie. **200**.
 
+### `POST /auth/forgot-password`
+Public, rate-limited (5 per 15 min per IP). Body `{ email }`.
+**200** `{ message }`: always the same answer, whether or not the email has an account, so the endpoint can't be used to find out who is registered.
+If the email belongs to an active account, an email is sent with a link to `CUSTOMER_WEB_URL/reset-password#token=<64 hex chars>`.
+The link works once, for 30 minutes; a newer request replaces it. At most one email per account per minute (extra requests are ignored silently).
+
+### `POST /auth/reset-password`
+Public, rate-limited (10 per 15 min per IP). Body `{ token, password }` (password rules as in register).
+**200** `{ message }`: the password is changed, the link is used up, **every existing login on every device is ended** and the cookie is cleared; a "your password was changed" email is sent. The user then logs in again.
+**400** `INVALID_RESET_LINK` (unknown, used, replaced or expired link, or the account is no longer active). **400** `VALIDATION_ERROR` for a weak password (the link stays usable).
+
 ### `GET /auth/me`
 Logged in. **200** `{ user, permissions }`. The frontend calls this on page load to restore the session.
 
@@ -294,7 +305,6 @@ Permission `enquiry:manage_received`. Body `{ status: "contacted" | "closed" }`.
 
 ## Not yet implemented
 
-- `POST /auth/forgot-password`: needs an email provider (BRD open decision 6).
 - Cloud image storage (S3 / Cloudinary / R2): images are on local disk for now; only `src/services/storage.service.js` must change (BRD open decision 6).
 - Moderation of individual images (BRD `PropertyImage` moderation state): images are reviewed as part of the listing.
 - Moderation-outcome notifications (FR-065): needs an email provider.
